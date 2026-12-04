@@ -27,6 +27,12 @@ bridged gap fails import.
 Curated cross-trace links are reviewed and stored separately in
 `data/network_links.csv`.
 
+Transfers normally connect different troncales. A client-confirmed pedestrian
+transfer between distinct trazados remains a `TRANSFER` even if both source
+records share a troncal letter; the reviewed Portal Tunal (8002)–Santa Lucía
+(9004) link is this explicit case. Links are never inferred from proximity
+alone.
+
 ## Alternatives considered
 
 - Concatenate every MultiLineString part: rejected because alternatives become

@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -155,6 +156,50 @@ class NetworkImporterTest {
                 .orElseThrow();
         assertTrue(bridgedRide.distanceMeters() >= 900);
         assertTrue(bridgedRide.distanceMeters() <= 920);
+    }
+
+    @Test
+    void generatesCandidatesIncludingConfirmedDatasetInterchanges() throws IOException {
+        Path data = Path.of("..", "..", "data", "raw");
+        Path output = tempDir.resolve("network_links.candidates.csv");
+
+        int candidateCount = importer.writeLinkCandidates(
+                data.resolve("Estaciones_Troncales_de_TRANSMILENIO.csv"),
+                data.resolve("Trazados_Troncales_de_TRANSMILENIO.geojson"),
+                output);
+        List<List<String>> rows = CsvReader.parse(Files.readString(output));
+
+        assertTrue(candidateCount > 0);
+        assertEquals(
+                List.of("from_station", "to_station", "distance_m", "from_name", "from_trace",
+                        "to_name", "to_trace", "reason"),
+                rows.getFirst());
+        assertTrue(rows.stream().anyMatch(row -> row.getFirst().equals("6111") && row.get(1).equals("14005")));
+        assertTrue(rows.stream().anyMatch(row -> row.getFirst().equals("7111") && row.get(1).equals("12003")));
+        assertTrue(rows.stream().anyMatch(row -> row.getFirst().equals("9110") && row.get(1).equals("14003")));
+        assertTrue(rows.stream().anyMatch(row -> row.getFirst().equals("14001")
+                && row.get(1).equals("14003")
+                && row.get(7).contains("shared_endpoint:avenida caracas")));
+        assertFalse(rows.stream().anyMatch(row -> row.getFirst().equals("5002") && row.get(1).equals("14003")));
+    }
+
+    @Test
+    void importsFullSnapshotWithReviewedLinksAsOneStructuralComponent() throws IOException {
+        Path data = Path.of("..", "..", "data");
+        NetworkDefinition network = importer.importFiles(
+                data.resolve("raw").resolve("Estaciones_Troncales_de_TRANSMILENIO.csv"),
+                data.resolve("raw").resolve("Trazados_Troncales_de_TRANSMILENIO.geojson"),
+                data.resolve("network_links.csv"));
+
+        assertEquals(149, network.stations().size());
+        assertEquals(7, network.stations().stream().filter(NetworkDefinition.Station::closedByDataset).count());
+        assertEquals(22, network.transfers().size());
+        assertTrue(network.transfers().stream()
+                .anyMatch(transfer -> transfer.fromStationId() == 8002 && transfer.toStationId() == 9004));
+        for (String pair : List.of("7010-7506", "7111-7112", "9001-9005", "10008-10009")) {
+            assertTrue(network.rides().stream()
+                    .anyMatch(ride -> (ride.fromStationId() + "-" + ride.toStationId()).equals(pair)));
+        }
     }
 
     private void writeSmallDataset(Path stations, Path traces, String csv, String geoJson) throws IOException {

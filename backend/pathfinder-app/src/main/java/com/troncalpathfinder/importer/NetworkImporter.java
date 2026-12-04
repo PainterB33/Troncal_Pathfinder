@@ -48,13 +48,42 @@ public final class NetworkImporter {
         return importFiles(stationsCsv, tracesGeoJson, DEFAULT_EXCLUDED_TRACES);
     }
 
+    public NetworkDefinition importFiles(Path stationsCsv, Path tracesGeoJson, Path linksCsv) throws IOException {
+        return NetworkLinkManager.apply(linksCsv, importFiles(stationsCsv, tracesGeoJson));
+    }
+
+    public int writeLinkCandidates(Path stationsCsv, Path tracesGeoJson, Path outputCsv) throws IOException {
+        Map<String, List<RawStation>> stationsByTrace = readStations(stationsCsv, DEFAULT_EXCLUDED_TRACES);
+        Map<String, Trace> traces = readTraces(tracesGeoJson, DEFAULT_EXCLUDED_TRACES);
+        NetworkDefinition network = buildNetwork(stationsByTrace, traces);
+        List<NetworkLinkManager.TraceEndpoints> endpoints = traces.values().stream()
+                .map(trace -> {
+                    Point first = trace.geometry().points().getFirst();
+                    Point last = trace.geometry().points().getLast();
+                    return new NetworkLinkManager.TraceEndpoints(
+                            trace.id(),
+                            trace.originName(),
+                            trace.finalName(),
+                            first.latitude(),
+                            first.longitude(),
+                            last.latitude(),
+                            last.longitude());
+                })
+                .toList();
+        return NetworkLinkManager.writeCandidates(outputCsv, network, endpoints);
+    }
+
     public NetworkDefinition importFiles(
             Path stationsCsv,
             Path tracesGeoJson,
             Set<String> excludedTraces) throws IOException {
         Set<String> excluded = Set.copyOf(excludedTraces);
-        Map<String, List<RawStation>> stationsByTrace = readStations(stationsCsv, excluded);
-        Map<String, Trace> traces = readTraces(tracesGeoJson, excluded);
+        return buildNetwork(readStations(stationsCsv, excluded), readTraces(tracesGeoJson, excluded));
+    }
+
+    private NetworkDefinition buildNetwork(
+            Map<String, List<RawStation>> stationsByTrace,
+            Map<String, Trace> traces) throws IOException {
         Map<String, Trunk> trunksByLetter = new HashMap<>();
         Map<Integer, Station> importedStations = new HashMap<>();
         Map<String, List<ProjectedStation>> projectedByTrace = new HashMap<>();
@@ -221,12 +250,14 @@ public final class NetworkImporter {
             }
             String letter = string(properties.get("le_troncal"), "le_troncal in feature " + index);
             String trunkName = string(properties.get("nom_tronc"), "nom_tronc in feature " + index);
+            String originName = optionalString(properties.get("ori_traz"), "ori_traz in feature " + index);
+            String finalName = optionalString(properties.get("fin_traz"), "fin_traz in feature " + index);
             if (letter.length() != 1 || !TRUNK_COLORS.containsKey(letter)) {
                 throw invalid("No configured trunk color for le_troncal " + letter);
             }
             List<List<Point>> parts = readGeometry(feature.get("geometry"), index);
             StitchedGeometry geometry = stitch(parts, id);
-            Trace trace = new Trace(id, letter, trunkName, geometry);
+            Trace trace = new Trace(id, letter, trunkName, originName, finalName, geometry);
             if (traces.putIfAbsent(id, trace) != null) {
                 throw invalid("Duplicate type-1 trace feature: " + id);
             }
@@ -676,7 +707,11 @@ public final class NetworkImporter {
         return crossedBridges;
     }
 
-    private static double haversineMeters(double firstLatitude, double firstLongitude, double secondLatitude, double secondLongitude) {
+    static double haversineMeters(
+            double firstLatitude,
+            double firstLongitude,
+            double secondLatitude,
+            double secondLongitude) {
         double firstLatitudeRadians = Math.toRadians(firstLatitude);
         double secondLatitudeRadians = Math.toRadians(secondLatitude);
         double latitudeDelta = secondLatitudeRadians - firstLatitudeRadians;
@@ -701,6 +736,16 @@ public final class NetworkImporter {
 
     private static String value(List<String> row, Map<String, Integer> columns, String column) {
         return row.get(columns.get(column));
+    }
+
+    private static String optionalString(Object value, String context) throws IOException {
+        if (value == null) {
+            return "";
+        }
+        if (value instanceof String text) {
+            return text.trim();
+        }
+        throw invalid("Expected string for " + context);
     }
 
     private static int parseInt(String value, String field, int rowNumber) throws IOException {
@@ -781,7 +826,13 @@ public final class NetworkImporter {
     private record Point(double longitude, double latitude, double x, double y) {
     }
 
-    private record Trace(String id, String trunkLetter, String trunkName, StitchedGeometry geometry) {
+    private record Trace(
+            String id,
+            String trunkLetter,
+            String trunkName,
+            String originName,
+            String finalName,
+            StitchedGeometry geometry) {
     }
 
     private record Projection(double arcMeters, double distanceMeters) {

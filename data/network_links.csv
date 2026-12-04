@@ -1,0 +1,27 @@
+from_station,to_station,kind,note
+6111,14005,transfer,Universidades - Las Aguas (tipo_esta=3)
+7111,12003,transfer,Ricaurte NQS - Ricaurte Calle 13 (tipo_esta=3)
+9110,14003,transfer,Temporal AV. Jimenez (tipo_esta=3)
+2304,4108,transfer,Héroes (B) - Polo (D) - transbordo real
+2304,9123,transfer,Héroes (B) - Calle 76 San Felipe (A) - transbordo real
+3014,4107,transfer,San Martín (C) - Escuela Militar (D) - transbordo real
+3014,7101,transfer,San Martín (C) - La Castellana (E) - transbordo real
+4107,7101,transfer,Escuela Militar (D) - La Castellana (E) - transbordo real
+6107,7108,transfer,Ciudad Universitaria (K) - Av. ElDorado (E) - transbordo real
+6108,7109,transfer,Concejo de Bogotá (K) - CAD (E) - transbordo real
+7110,12003,transfer,Paloquemao (E) - Ricaurte CL 13 (F) - transbordo real
+7200,9108,transfer,Tygua San José (E) - Hospital (H) - transbordo real
+9108,9109,transfer,Hospital (H) - Tercer Milenio (A) - transbordo real
+9108,10005,transfer,Hospital (H) - Bicentenario (L) - transbordo real
+9109,10005,transfer,Tercer Milenio (A) - Bicentenario (L) - transbordo real
+9110,10006,transfer,Temporal AV. Jiménez (A) - San Victorino (L) - transbordo real
+9111,10007,transfer,Calle 19 (A) - Las Nieves (L) - transbordo real
+9113,10007,transfer,Temporal Calle 22 (A) - Las Nieves (L) - transbordo real
+9113,10008,transfer,Temporal Calle 22 (A) - San Diego (L) - transbordo real
+9114,10009,transfer,Calle 26 Atrio (A) - Museo Nacional (M) - transbordo real
+10006,14004,transfer,San Victorino (L) - Museo del Oro (J) - transbordo real
+8002,9004,transfer,Biblioteca (H/TZ014) - Santa Lucia (H/TZ012) - transbordo real Caracas Sur
+7010,7506,continuation,Bosa (TZ010) - La Despensa (TZ011) - NQS Sur continúa en Soacha
+9001,9005,continuation,Molinos (TZ012) - Danubio (TZ013) - Caracas Sur continúa a Usme
+7111,7112,continuation,Ricaurte NQS (TZ008) - Comuneros (TZ010) - NQS Central continúa en NQS Sur
+10008,10009,continuation,San Diego (TZ018) - Museo Nacional (TZ019) - Carrera 10 continúa en Carrera 7

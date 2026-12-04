@@ -6,12 +6,18 @@ import java.util.Objects;
 public record NetworkDefinition(
         List<Station> stations,
         List<Trunk> trunks,
-        List<RideConnection> rides) {
+        List<RideConnection> rides,
+        List<TransferConnection> transfers) {
 
     public NetworkDefinition {
         stations = List.copyOf(stations);
         trunks = List.copyOf(trunks);
         rides = List.copyOf(rides);
+        transfers = List.copyOf(transfers);
+    }
+
+    public NetworkDefinition(List<Station> stations, List<Trunk> trunks, List<RideConnection> rides) {
+        this(stations, trunks, rides, List.of());
     }
 
     public record Station(
@@ -69,6 +75,18 @@ public record NetworkDefinition(
             Objects.requireNonNull(trunkLetter, "trunkLetter");
             if (distanceMeters <= 0) {
                 throw new IllegalArgumentException("Ride distance must be positive");
+            }
+        }
+
+    }
+
+    public record TransferConnection(int fromStationId, int toStationId, int distanceMeters) {
+        public TransferConnection {
+            if (fromStationId <= 0 || fromStationId >= toStationId) {
+                throw new IllegalArgumentException("Transfer station ids must be positive and ordered");
+            }
+            if (distanceMeters <= 0) {
+                throw new IllegalArgumentException("Transfer distance must be positive");
             }
         }
     }

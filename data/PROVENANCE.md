@@ -66,7 +66,16 @@ stations straddle a bridged gap of at most 100 m, their ride connection uses
 the haversine distance between the stations and logs a warning; crossing any
 larger bridged gap fails import.
 
-The snapshot contains three station rows on `TZ022`, leaving 149 stations
-before any further network-link work. Curated links between trazados will be
-recorded separately in `data/network_links.csv` after review; that file has
-not yet been created.
+The snapshot contains three station rows on `TZ022`, leaving 149 stations.
+`data/network_links.csv` contains the three `tipo_esta = 3` interchanges
+confirmed by the dataset dictionary, plus the client-reviewed links that make
+the structural graph connected (22 transfers and 4 continuations). This
+includes the client-confirmed pedestrian transfer 8002–9004 within the same
+source troncal letter. The unselected candidates in
+`data/network_links.candidates.csv` are not imported.
+Regenerate candidates from the repository root with:
+
+```powershell
+mvn -f backend\pom.xml package
+java -cp backend\pathfinder-app\target\classes com.troncalpathfinder.importer.NetworkImporterCli generate-link-candidates
+```
