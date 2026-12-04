@@ -19,6 +19,9 @@ management:
         include: health
 
 pathfinder:
+  graph:
+    ride-speed-kmh: ${PATHFINDER_RIDE_SPEED_KMH:25}
+    dwell-seconds: ${PATHFINDER_DWELL_SECONDS:30}
   import:
     on-start: ${IMPORT_ON_START:true}
     data-directory: ${PATHFINDER_DATA_DIR:data}

@@ -16,6 +16,11 @@
 
   <dependencies>
     <dependency>
+      <groupId>com.troncalpathfinder</groupId>
+      <artifactId>pathfinder-core</artifactId>
+      <version>${project.version}</version>
+    </dependency>
+    <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-jdbc</artifactId>
     </dependency>
