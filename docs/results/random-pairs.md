@@ -14,8 +14,8 @@ Average expanded stations and algorithm time per query (microseconds):
 
 | Algorithm | Average expanded stations | Average time (µs) |
 |---|---:|---:|
-| BFS | 50.33 | 9.96 |
-| Dijkstra | 49.63 | 15.96 |
-| A* | 43.10 | 23.11 |
+| BFS | 50.33 | 12.32 |
+| Dijkstra | 49.63 | 20.25 |
+| A* | 43.10 | 28.79 |
 
 Times are measured on the machine running the CLI and can vary between runs; the seed fixes the query pairs.
