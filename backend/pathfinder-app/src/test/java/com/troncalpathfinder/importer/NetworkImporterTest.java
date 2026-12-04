@@ -33,9 +33,9 @@ class NetworkImporterTest {
                 {"type":"FeatureCollection","features":[{
                   "type":"Feature","properties":{"id_trazado":"TZ001","le_troncal":"A","nom_tronc":"Caracas","tipo_tra":1},
                   "geometry":{"type":"MultiLineString","coordinates":[
-                    [[-73.99,4.65,0],[-74.0,4.65,0]],
-                    [[-74.01,4.65,0],[-74.02,4.65,0]],
-                    [[-74.005,4.65,0],[-74.01,4.65,0]]
+                    [[-74.01,4.65,0],[-74.005,4.65,0],[-74.0,4.65,0],[-73.99,4.65,0]],
+                    [[-74.015,4.65,0],[-74.02,4.65,0]],
+                    [[-74.01,4.65,0],[-74.015,4.65,0]]
                   ]}
                 }]}
                 """);
@@ -85,7 +85,61 @@ class NetworkImporterTest {
     }
 
     @Test
-    void importsCurrentSnapshotWithExpectedCountsAndDatasetClosures() throws IOException {
+    void keepsShortestGeometryWhenPartsShareBothEndpoints() throws IOException {
+        Path stations = tempDir.resolve("stations.csv");
+        Path traces = tempDir.resolve("traces.geojson");
+        writeSmallDataset(stations, traces, """
+                num_est,nom_est,latitud,longitud,id_trazado,eta_oper,esta_oper
+                100,Start,4.65,-74.0,TZ001,1,1
+                101,Join,4.65,-73.995,TZ001,1,1
+                102,End,4.65,-73.985,TZ001,1,1
+                """, """
+                {"type":"FeatureCollection","features":[{
+                  "type":"Feature","properties":{"id_trazado":"TZ001","le_troncal":"A","nom_tronc":"Caracas","tipo_tra":1},
+                  "geometry":{"type":"MultiLineString","coordinates":[
+                    [[-73.995,4.65,0],[-73.985,4.65,0],[-73.975,4.65,0],[-73.965,4.65,0]],
+                    [[-74.0,4.65,0],[-73.9975,4.654,0],[-73.995,4.65,0]],
+                    [[-74.0,4.65,0],[-73.9975,4.651,0],[-73.995,4.65,0]]
+                  ]}
+                }]}
+                """);
+
+        NetworkDefinition network = importer.importFiles(stations, traces, Set.of());
+
+        NetworkDefinition.RideConnection startToJoin = network.rides().stream()
+                .filter(ride -> ride.fromStationId() == 100 && ride.toStationId() == 101)
+                .findFirst()
+                .orElseThrow();
+        assertTrue(startToJoin.distanceMeters() >= 550);
+        assertTrue(startToJoin.distanceMeters() < 650);
+    }
+
+    @Test
+    void rejectsRideThatWouldCrossABridgedGeometryGap() throws IOException {
+        Path stations = tempDir.resolve("stations.csv");
+        Path traces = tempDir.resolve("traces.geojson");
+        writeSmallDataset(stations, traces, """
+                num_est,nom_est,latitud,longitud,id_trazado,eta_oper,esta_oper
+                100,Before gap,4.65,-74.01,TZ001,1,1
+                101,After gap,4.65,-74.0,TZ001,1,1
+                """, """
+                {"type":"FeatureCollection","features":[{
+                  "type":"Feature","properties":{"id_trazado":"TZ001","le_troncal":"A","nom_tronc":"Caracas","tipo_tra":1},
+                  "geometry":{"type":"MultiLineString","coordinates":[
+                    [[-74.02,4.65,0],[-74.01,4.65,0]],
+                    [[-74.0,4.65,0],[-73.99,4.65,0]]
+                  ]}
+                }]}
+                """);
+
+        IOException exception = assertThrows(IOException.class, () -> importer.importFiles(stations, traces, Set.of()));
+
+        assertTrue(exception.getMessage().contains("cross bridged geometry gap"));
+        assertTrue(exception.getMessage().contains("stations 100 and 101"));
+    }
+
+    @Test
+    void importsCurrentSnapshotUsingHaversineForShortBridgedGap() throws IOException {
         Path data = Path.of("..", "..", "data", "raw");
 
         NetworkDefinition network = importer.importFiles(
@@ -95,7 +149,12 @@ class NetworkImporterTest {
         assertEquals(149, network.stations().size());
         assertEquals(7, network.stations().stream().filter(NetworkDefinition.Station::closedByDataset).count());
         assertEquals(12, network.trunks().size());
-        assertTrue(network.rides().stream().allMatch(ride -> ride.distanceMeters() > 0));
+        NetworkDefinition.RideConnection bridgedRide = network.rides().stream()
+                .filter(ride -> ride.fromStationId() == 5002 && ride.toStationId() == 5005)
+                .findFirst()
+                .orElseThrow();
+        assertTrue(bridgedRide.distanceMeters() >= 900);
+        assertTrue(bridgedRide.distanceMeters() <= 920);
     }
 
     private void writeSmallDataset(Path stations, Path traces, String csv, String geoJson) throws IOException {

@@ -24,6 +24,10 @@ public final class NetworkImporter {
     private static final System.Logger LOGGER = System.getLogger(NetworkImporter.class.getName());
     private static final double PROJECTION_COS_LATITUDE = Math.cos(Math.toRadians(4.65));
     private static final double MAX_STATION_OFFSET_METERS = 400;
+    private static final double ALTERNATIVE_ENDPOINT_TOLERANCE_METERS = 5;
+    private static final double BRIDGED_GAP_THRESHOLD_METERS = 5;
+    private static final double MAX_CONTINUATION_GAP_METERS = 100;
+    private static final double EARTH_RADIUS_METERS = 6_371_000;
     private static final Set<String> DEFAULT_EXCLUDED_TRACES = Set.of("TZ022", "TZ022A");
     private static final Map<String, String> TRUNK_COLORS = Map.ofEntries(
             Map.entry("A", "#0072B2"),
@@ -71,7 +75,7 @@ public final class NetworkImporter {
             }
 
             for (RawStation rawStation : traceStations) {
-                Projection projection = projectOnto(rawStation, trace.points());
+                Projection projection = projectOnto(rawStation, trace.geometry());
                 if (projection.distanceMeters() > MAX_STATION_OFFSET_METERS) {
                     throw invalid(String.format(
                             Locale.ROOT,
@@ -93,7 +97,7 @@ public final class NetworkImporter {
                         rawStation.operatingStage());
                 importedStations.put(station.id(), station);
                 projectedByTrace.computeIfAbsent(rawStation.traceId(), ignored -> new ArrayList<>())
-                        .add(new ProjectedStation(rawStation, projection.arcMeters()));
+                        .add(new ProjectedStation(rawStation, projection));
             }
         }
 
@@ -221,8 +225,8 @@ public final class NetworkImporter {
                 throw invalid("No configured trunk color for le_troncal " + letter);
             }
             List<List<Point>> parts = readGeometry(feature.get("geometry"), index);
-            List<Point> line = stitch(parts, id);
-            Trace trace = new Trace(id, letter, trunkName, line);
+            StitchedGeometry geometry = stitch(parts, id);
+            Trace trace = new Trace(id, letter, trunkName, geometry);
             if (traces.putIfAbsent(id, trace) != null) {
                 throw invalid("Duplicate type-1 trace feature: " + id);
             }
@@ -272,11 +276,18 @@ public final class NetworkImporter {
         return List.copyOf(points);
     }
 
-    private static List<Point> stitch(List<List<Point>> parts, String traceId) throws IOException {
+    private static StitchedGeometry stitch(List<List<Point>> rawParts, String traceId) throws IOException {
+        List<GeometryPart> parts = new ArrayList<>(rawParts.size());
+        for (int i = 0; i < rawParts.size(); i++) {
+            List<Point> points = rawParts.get(i);
+            parts.add(new GeometryPart(i, points, lineLength(points)));
+        }
+        parts = selectShortestAlternatives(parts, traceId);
+
         int longestIndex = 0;
         double longestLength = -1;
         for (int i = 0; i < parts.size(); i++) {
-            double length = lineLength(parts.get(i));
+            double length = parts.get(i).lengthMeters();
             if (length > longestLength) {
                 longestLength = length;
                 longestIndex = i;
@@ -286,7 +297,11 @@ public final class NetworkImporter {
             throw invalid("Trace " + traceId + " has no positive-length geometry");
         }
 
-        List<Point> chain = new ArrayList<>(parts.get(longestIndex));
+        GeometryPart startingPart = parts.get(longestIndex);
+        List<Point> chain = new ArrayList<>(startingPart.points());
+        List<BridgeSegment> bridgeSegments = new ArrayList<>();
+        int chainStartPart = startingPart.sourceIndex();
+        int chainEndPart = startingPart.sourceIndex();
         Set<Integer> used = new HashSet<>();
         used.add(longestIndex);
         while (used.size() < parts.size()) {
@@ -298,13 +313,14 @@ public final class NetworkImporter {
                 for (int side = 0; side < 2; side++) {
                     for (int reverse = 0; reverse < 2; reverse++) {
                         boolean reversed = reverse == 1;
-                        List<Point> part = parts.get(index);
+                        List<Point> part = parts.get(index).points();
                         Point endpoint = side == 0
                                 ? reversed ? part.getFirst() : part.getLast()
                                 : reversed ? part.getLast() : part.getFirst();
                         Point chainEndpoint = side == 0 ? chain.getFirst() : chain.getLast();
                         Attachment candidate = new Attachment(
                                 index,
+                                parts.get(index).sourceIndex(),
                                 side,
                                 reversed,
                                 distance(endpoint, chainEndpoint));
@@ -317,20 +333,47 @@ public final class NetworkImporter {
             if (best == null) {
                 throw invalid("Could not stitch geometry parts for trace " + traceId);
             }
-            List<Point> selected = parts.get(best.partIndex());
-            List<Point> oriented = best.reversed() ? reversed(selected) : selected;
+            GeometryPart selected = parts.get(best.partIndex());
+            List<Point> oriented = best.reversed() ? reversed(selected.points()) : selected.points();
             List<Point> joined = new ArrayList<>(chain.size() + oriented.size());
+            List<BridgeSegment> shiftedBridges = new ArrayList<>(bridgeSegments.size() + 1);
             if (best.side() == 0) {
                 joined.addAll(oriented);
+                boolean sharedEndpoint = distance(oriented.getLast(), chain.getFirst()) <= 1e-6;
+                int bridgeIndex = oriented.size() - 1;
+                int shift = oriented.size() - (sharedEndpoint ? 1 : 0);
+                for (BridgeSegment bridge : bridgeSegments) {
+                    shiftedBridges.add(bridge.withSegmentIndex(bridge.segmentIndex() + shift));
+                }
+                if (best.gapMeters() > BRIDGED_GAP_THRESHOLD_METERS) {
+                    shiftedBridges.add(new BridgeSegment(
+                            bridgeIndex,
+                            selected.sourceIndex(),
+                            chainStartPart,
+                            best.gapMeters()));
+                }
                 appendSkippingDuplicate(joined, chain);
+                chainStartPart = selected.sourceIndex();
             } else {
                 joined.addAll(chain);
+                boolean sharedEndpoint = distance(chain.getLast(), oriented.getFirst()) <= 1e-6;
+                int bridgeIndex = chain.size() - 1;
+                shiftedBridges.addAll(bridgeSegments);
+                if (best.gapMeters() > BRIDGED_GAP_THRESHOLD_METERS) {
+                    shiftedBridges.add(new BridgeSegment(
+                            bridgeIndex,
+                            chainEndPart,
+                            selected.sourceIndex(),
+                            best.gapMeters()));
+                }
                 appendSkippingDuplicate(joined, oriented);
+                chainEndPart = selected.sourceIndex();
             }
             chain = joined;
+            bridgeSegments = shiftedBridges;
             used.add(best.partIndex());
         }
-        return List.copyOf(chain);
+        return new StitchedGeometry(chain, locateBridges(chain, bridgeSegments));
     }
 
     private static boolean isBetter(Attachment candidate, Attachment current) {
@@ -340,13 +383,115 @@ public final class NetworkImporter {
         if (Math.abs(candidate.gapMeters() - current.gapMeters()) > 1e-9) {
             return false;
         }
-        if (candidate.partIndex() != current.partIndex()) {
-            return candidate.partIndex() < current.partIndex();
+        if (candidate.sourcePartIndex() != current.sourcePartIndex()) {
+            return candidate.sourcePartIndex() < current.sourcePartIndex();
         }
         if (candidate.side() != current.side()) {
             return candidate.side() < current.side();
         }
         return !candidate.reversed() && current.reversed();
+    }
+
+    private static List<GeometryPart> selectShortestAlternatives(List<GeometryPart> parts, String traceId) {
+        int[] parents = new int[parts.size()];
+        for (int i = 0; i < parents.length; i++) {
+            parents[i] = i;
+        }
+        for (int i = 0; i < parts.size(); i++) {
+            for (int j = i + 1; j < parts.size(); j++) {
+                if (haveMatchingEndpointPairs(parts.get(i), parts.get(j))) {
+                    union(parents, i, j);
+                }
+            }
+        }
+
+        Map<Integer, List<GeometryPart>> groups = new HashMap<>();
+        for (int i = 0; i < parts.size(); i++) {
+            groups.computeIfAbsent(find(parents, i), ignored -> new ArrayList<>()).add(parts.get(i));
+        }
+        List<GeometryPart> selected = new ArrayList<>(parts.size());
+        List<List<GeometryPart>> orderedGroups = groups.values().stream()
+                .sorted(Comparator.comparingInt(group -> group.stream()
+                        .mapToInt(GeometryPart::sourceIndex)
+                        .min()
+                        .orElseThrow()))
+                .toList();
+        for (List<GeometryPart> group : orderedGroups) {
+            GeometryPart shortest = group.stream()
+                    .min(Comparator.comparingDouble(GeometryPart::lengthMeters)
+                            .thenComparingInt(GeometryPart::sourceIndex))
+                    .orElseThrow();
+            selected.add(shortest);
+            for (GeometryPart alternative : group) {
+                if (alternative.sourceIndex() != shortest.sourceIndex()) {
+                    LOGGER.log(
+                            System.Logger.Level.INFO,
+                            String.format(
+                                    Locale.ROOT,
+                                    "Discarded alternative geometry part %d of %s; kept part %d (%.1f m shorter)",
+                                    alternative.sourceIndex(),
+                                    traceId,
+                                    shortest.sourceIndex(),
+                                    alternative.lengthMeters() - shortest.lengthMeters()));
+                }
+            }
+        }
+        return selected.stream()
+                .sorted(Comparator.comparingInt(GeometryPart::sourceIndex))
+                .toList();
+    }
+
+    private static boolean haveMatchingEndpointPairs(GeometryPart first, GeometryPart second) {
+        List<Point> firstPoints = first.points();
+        List<Point> secondPoints = second.points();
+        boolean sameOrientation =
+                distance(firstPoints.getFirst(), secondPoints.getFirst()) <= ALTERNATIVE_ENDPOINT_TOLERANCE_METERS
+                        && distance(firstPoints.getLast(), secondPoints.getLast())
+                                <= ALTERNATIVE_ENDPOINT_TOLERANCE_METERS;
+        boolean oppositeOrientation =
+                distance(firstPoints.getFirst(), secondPoints.getLast()) <= ALTERNATIVE_ENDPOINT_TOLERANCE_METERS
+                        && distance(firstPoints.getLast(), secondPoints.getFirst())
+                                <= ALTERNATIVE_ENDPOINT_TOLERANCE_METERS;
+        return sameOrientation || oppositeOrientation;
+    }
+
+    private static int find(int[] parents, int index) {
+        if (parents[index] != index) {
+            parents[index] = find(parents, parents[index]);
+        }
+        return parents[index];
+    }
+
+    private static void union(int[] parents, int first, int second) {
+        int firstRoot = find(parents, first);
+        int secondRoot = find(parents, second);
+        if (firstRoot != secondRoot) {
+            parents[Math.max(firstRoot, secondRoot)] = Math.min(firstRoot, secondRoot);
+        }
+    }
+
+    private static List<Bridge> locateBridges(List<Point> points, List<BridgeSegment> bridgeSegments) {
+        Map<Integer, BridgeSegment> bridgesByIndex = new HashMap<>();
+        for (BridgeSegment bridge : bridgeSegments) {
+            bridgesByIndex.put(bridge.segmentIndex(), bridge);
+        }
+        List<Bridge> bridges = new ArrayList<>(bridgeSegments.size());
+        double arcMeters = 0;
+        for (int i = 1; i < points.size(); i++) {
+            double segmentLength = distance(points.get(i - 1), points.get(i));
+            BridgeSegment bridge = bridgesByIndex.get(i - 1);
+            if (bridge != null) {
+                bridges.add(new Bridge(
+                        bridge.segmentIndex(),
+                        bridge.fromPartIndex(),
+                        bridge.toPartIndex(),
+                        bridge.gapMeters(),
+                        arcMeters,
+                        arcMeters + segmentLength));
+            }
+            arcMeters += segmentLength;
+        }
+        return List.copyOf(bridges);
     }
 
     private static List<Point> reversed(List<Point> points) {
@@ -371,7 +516,11 @@ public final class NetworkImporter {
         return length;
     }
 
-    private static Projection projectOnto(RawStation station, List<Point> line) throws IOException {
+    private static Projection projectOnto(RawStation station, StitchedGeometry geometry) throws IOException {
+        List<Point> line = geometry.points();
+        Set<Integer> bridgedSegments = geometry.bridges().stream()
+                .map(Bridge::segmentIndex)
+                .collect(java.util.stream.Collectors.toSet());
         Point source = project(station.longitude(), station.latitude());
         double bestDistance = Double.POSITIVE_INFINITY;
         double bestArc = 0;
@@ -383,7 +532,8 @@ public final class NetworkImporter {
             double dy = end.y() - start.y();
             double segmentLengthSquared = dx * dx + dy * dy;
             double segmentLength = Math.sqrt(segmentLengthSquared);
-            if (segmentLength == 0) {
+            if (segmentLength == 0 || bridgedSegments.contains(i - 1)) {
+                arcBeforeSegment += segmentLength;
                 continue;
             }
             double fraction = ((source.x() - start.x()) * dx + (source.y() - start.y()) * dy)
@@ -408,36 +558,92 @@ public final class NetworkImporter {
             Map<String, List<ProjectedStation>> stationsByTrace,
             Map<String, Trace> traces) throws IOException {
         List<RideConnection> rides = new ArrayList<>();
+        List<String> bridgeViolations = new ArrayList<>();
         Set<Long> pairs = new HashSet<>();
         for (String traceId : stationsByTrace.keySet().stream().sorted().toList()) {
             Trace trace = traces.get(traceId);
             List<ProjectedStation> ordered = stationsByTrace.get(traceId).stream()
-                    .sorted(Comparator.comparingDouble(ProjectedStation::arcMeters)
+                    .sorted(Comparator.comparingDouble(
+                                    (ProjectedStation projected) -> projected.projection().arcMeters())
                             .thenComparingInt(station -> station.station().id()))
                     .toList();
             for (int i = 1; i < ordered.size(); i++) {
                 ProjectedStation previous = ordered.get(i - 1);
                 ProjectedStation next = ordered.get(i);
-                double arcDistance = next.arcMeters() - previous.arcMeters();
-                int distanceMeters = (int) Math.round(arcDistance);
+                double startArcMeters = previous.projection().arcMeters();
+                double endArcMeters = next.projection().arcMeters();
+                double arcDistance = endArcMeters - startArcMeters;
+                double straightDistance = haversineMeters(
+                        previous.station().latitude(),
+                        previous.station().longitude(),
+                        next.station().latitude(),
+                        next.station().longitude());
+                int haversineDistanceMeters = (int) Math.round(straightDistance);
+                List<Bridge> crossedBridges = findCrossedBridges(trace, startArcMeters, endArcMeters);
+                int distanceMeters;
+                if (crossedBridges.isEmpty()) {
+                    distanceMeters = (int) Math.round(arcDistance);
+                    double ratio = straightDistance == 0 ? Double.POSITIVE_INFINITY : arcDistance / straightDistance;
+                    if (ratio > 1.3) {
+                        LOGGER.log(
+                                System.Logger.Level.INFO,
+                                String.format(
+                                        Locale.ROOT,
+                                        "RIDE review ratio on %s: stations %d (%s)-%d (%s), arc %.1f m, "
+                                                + "straight %.1f m, ratio %.2f",
+                                        trace.id(),
+                                        previous.station().id(),
+                                        previous.station().name(),
+                                        next.station().id(),
+                                        next.station().name(),
+                                        arcDistance,
+                                        straightDistance,
+                                        ratio));
+                    }
+                    if (distanceMeters > 3_000 || ratio > 2) {
+                        LOGGER.log(
+                                System.Logger.Level.WARNING,
+                                "Long or curved RIDE on {0}: stations {1}-{2}, arc {3} m, straight {4} m",
+                                trace.id(),
+                                previous.station().id(),
+                                next.station().id(),
+                                distanceMeters,
+                                Math.round(straightDistance));
+                    }
+                } else {
+                    boolean hasOversizedGap = false;
+                    for (Bridge bridge : crossedBridges) {
+                        if (bridge.gapMeters() > MAX_CONTINUATION_GAP_METERS) {
+                            bridgeViolations.add(String.format(
+                                    Locale.ROOT,
+                                    "stations %d and %d on trace %s cross bridged geometry gap "
+                                            + "(parts %d-%d, %.1f m)",
+                                    previous.station().id(),
+                                    next.station().id(),
+                                    trace.id(),
+                                    bridge.fromPartIndex(),
+                                    bridge.toPartIndex(),
+                                    bridge.gapMeters()));
+                            hasOversizedGap = true;
+                        } else {
+                            LOGGER.log(
+                                    System.Logger.Level.WARNING,
+                                    "{0}: jump of {1} m bridged between stations {2} and {3}; RIDE distance {4} m",
+                                    trace.id(),
+                                    Math.round(bridge.gapMeters()),
+                                    previous.station().id(),
+                                    next.station().id(),
+                                    haversineDistanceMeters);
+                        }
+                    }
+                    if (hasOversizedGap) {
+                        continue;
+                    }
+                    distanceMeters = haversineDistanceMeters;
+                }
                 if (distanceMeters <= 0) {
                     throw invalid("Stations " + previous.station().id() + " and " + next.station().id()
-                            + " project to the same position on " + trace.id());
-                }
-
-                Point from = project(previous.station().longitude(), previous.station().latitude());
-                Point to = project(next.station().longitude(), next.station().latitude());
-                double straightDistance = distance(from, to);
-                double ratio = straightDistance == 0 ? Double.POSITIVE_INFINITY : arcDistance / straightDistance;
-                if (distanceMeters > 3_000 || ratio > 2) {
-                    LOGGER.log(
-                            System.Logger.Level.WARNING,
-                            "Long or curved RIDE on {0}: stations {1}-{2}, arc {3} m, straight {4} m",
-                            trace.id(),
-                            previous.station().id(),
-                            next.station().id(),
-                            distanceMeters,
-                            Math.round(straightDistance));
+                            + " produce a non-positive RIDE distance on " + trace.id());
                 }
 
                 int fromId = Math.min(previous.station().id(), next.station().id());
@@ -449,10 +655,38 @@ public final class NetworkImporter {
                 rides.add(new RideConnection(fromId, toId, trace.trunkLetter(), distanceMeters));
             }
         }
+        if (!bridgeViolations.isEmpty()) {
+            throw invalid("Ride connections cross bridged geometry gaps: " + String.join("; ", bridgeViolations));
+        }
         return rides.stream()
                 .sorted(Comparator.comparingInt(RideConnection::fromStationId)
                         .thenComparingInt(RideConnection::toStationId))
                 .toList();
+    }
+
+    private static List<Bridge> findCrossedBridges(Trace trace, double startArcMeters, double endArcMeters) {
+        List<Bridge> crossedBridges = new ArrayList<>();
+        for (Bridge bridge : trace.geometry().bridges()) {
+            boolean crossesBridge = bridge.startArcMeters() < endArcMeters - 1e-6
+                    && bridge.endArcMeters() > startArcMeters + 1e-6;
+            if (crossesBridge) {
+                crossedBridges.add(bridge);
+            }
+        }
+        return crossedBridges;
+    }
+
+    private static double haversineMeters(double firstLatitude, double firstLongitude, double secondLatitude, double secondLongitude) {
+        double firstLatitudeRadians = Math.toRadians(firstLatitude);
+        double secondLatitudeRadians = Math.toRadians(secondLatitude);
+        double latitudeDelta = secondLatitudeRadians - firstLatitudeRadians;
+        double longitudeDelta = Math.toRadians(secondLongitude - firstLongitude);
+        double haversine = Math.sin(latitudeDelta / 2) * Math.sin(latitudeDelta / 2)
+                + Math.cos(firstLatitudeRadians)
+                        * Math.cos(secondLatitudeRadians)
+                        * Math.sin(longitudeDelta / 2)
+                        * Math.sin(longitudeDelta / 2);
+        return 2 * EARTH_RADIUS_METERS * Math.asin(Math.sqrt(haversine));
     }
 
     private static Point project(double longitude, double latitude) {
@@ -547,15 +781,50 @@ public final class NetworkImporter {
     private record Point(double longitude, double latitude, double x, double y) {
     }
 
-    private record Trace(String id, String trunkLetter, String trunkName, List<Point> points) {
+    private record Trace(String id, String trunkLetter, String trunkName, StitchedGeometry geometry) {
     }
 
     private record Projection(double arcMeters, double distanceMeters) {
     }
 
-    private record ProjectedStation(RawStation station, double arcMeters) {
+    private record ProjectedStation(RawStation station, Projection projection) {
     }
 
-    private record Attachment(int partIndex, int side, boolean reversed, double gapMeters) {
+    private record GeometryPart(int sourceIndex, List<Point> points, double lengthMeters) {
+    }
+
+    private record StitchedGeometry(List<Point> points, List<Bridge> bridges) {
+        private StitchedGeometry {
+            points = List.copyOf(points);
+            bridges = List.copyOf(bridges);
+        }
+    }
+
+    private record BridgeSegment(
+            int segmentIndex,
+            int fromPartIndex,
+            int toPartIndex,
+            double gapMeters) {
+
+        private BridgeSegment withSegmentIndex(int newSegmentIndex) {
+            return new BridgeSegment(newSegmentIndex, fromPartIndex, toPartIndex, gapMeters);
+        }
+    }
+
+    private record Bridge(
+            int segmentIndex,
+            int fromPartIndex,
+            int toPartIndex,
+            double gapMeters,
+            double startArcMeters,
+            double endArcMeters) {
+    }
+
+    private record Attachment(
+            int partIndex,
+            int sourcePartIndex,
+            int side,
+            boolean reversed,
+            double gapMeters) {
     }
 }

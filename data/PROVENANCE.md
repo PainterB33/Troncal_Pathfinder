@@ -55,6 +55,17 @@ from them by:
 - projecting and ordering stations along their trazado, then deriving ride
   connections and estimated distances/times.
 
+When geometry parts have both endpoints matching within 5 m, they are treated
+as alternative paths between the same points; the importer keeps the shorter
+part and logs the discarded alternative and length difference. For example,
+zero-based TZ009 parts 1 and 2 share endpoints; part 2 is retained because it
+is about 86.5 m shorter. Gaps greater than 5 m between non-alternative parts
+may be bridged in the assembled geometry. Stations are projected only onto
+source geometry segments, never onto a bridged segment. If consecutive
+stations straddle a bridged gap of at most 100 m, their ride connection uses
+the haversine distance between the stations and logs a warning; crossing any
+larger bridged gap fails import.
+
 The snapshot contains three station rows on `TZ022`, leaving 149 stations
 before any further network-link work. Curated links between trazados will be
 recorded separately in `data/network_links.csv` after review; that file has
