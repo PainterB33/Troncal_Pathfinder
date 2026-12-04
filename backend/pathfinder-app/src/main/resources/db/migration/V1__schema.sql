@@ -24,7 +24,7 @@ CREATE TABLE station (
   lon DOUBLE PRECISION NOT NULL,
   trunk_letter CHAR(1) NOT NULL REFERENCES trunk(letter),
   trazado_id TEXT NOT NULL,
-  status TEXT NOT NULL CHECK (status IN ('OPERATIONAL', 'INTERVENED'))
+  operating_stage SMALLINT NOT NULL CHECK (operating_stage BETWEEN 1 AND 4)
 );
 
 CREATE INDEX station_name_norm_idx ON station (name_norm text_pattern_ops);
