@@ -13,5 +13,21 @@ services:
       timeout: 5s
       retries: 10
 
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DB_URL: jdbc:postgresql://db:5432/pathfinder
+      DB_USER: pathfinder
+      DB_PASSWORD: pathfinder
+      IMPORT_ON_START: ${IMPORT_ON_START:-true}
+      PATHFINDER_DATA_DIR: /app/data
+    ports:
+      - "8080:8080"
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   postgres_data:
