@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -29,6 +30,9 @@ class RouteApiIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private JdbcClient jdbc;
 
     @LocalServerPort
     private int port;
@@ -91,6 +95,65 @@ class RouteApiIntegrationTest {
         assertTrue(invalid.contentType().startsWith("application/problem+json"));
     }
 
+    @Test
+    void registrationLoginLogoutAndMeUseBcryptAndHttpOnlySessionCookie() throws Exception {
+        String email = "phase3-" + System.nanoTime() + "@example.com";
+        String password = "secure-password-123";
+
+        HttpResult anonymous = get("/api/auth/me", null);
+        assertEquals(200, anonymous.status());
+        assertEquals(false, objectMapper.readTree(anonymous.body()).path("authenticated").asBoolean());
+
+        HttpResult registration = post("/api/auth/register", """
+                {"email":"%s","password":"%s","lang":"en"}
+                """.formatted(email, password));
+        assertEquals(201, registration.status());
+        String registerCookie = registration.setCookie();
+        assertTrue(registerCookie.contains("HttpOnly"));
+        assertTrue(registerCookie.contains("SameSite=Lax"));
+        assertTrue(registerCookie.contains("Max-Age=604800"));
+        assertTrue(!registerCookie.contains("; Secure"));
+        String cookieValue = registerCookie.split(";", 2)[0];
+        assertEquals(true, objectMapper.readTree(get("/api/auth/me", cookieValue).body())
+                .path("authenticated").asBoolean());
+
+        String passwordHash = jdbc.sql("SELECT password_hash FROM app_user WHERE lower(email) = :email")
+                .param("email", email)
+                .query(String.class).single();
+        assertTrue(passwordHash.startsWith("$2"));
+        assertTrue(!passwordHash.equals(password));
+
+        HttpResult duplicate = post("/api/auth/register", """
+                {"email":"%s","password":"%s"}
+                """.formatted(email.toUpperCase(java.util.Locale.ROOT), password));
+        assertEquals(409, duplicate.status());
+        assertEquals("EMAIL_TAKEN", objectMapper.readTree(duplicate.body()).path("code").asText());
+
+        HttpResult login = post("/api/auth/login", """
+                {"email":"%s","password":"%s"}
+                """.formatted(email.toUpperCase(java.util.Locale.ROOT), password));
+        assertEquals(200, login.status());
+        String loginCookie = login.setCookie().split(";", 2)[0];
+        assertEquals(true, objectMapper.readTree(get("/api/auth/me", loginCookie).body())
+                .path("authenticated").asBoolean());
+
+        HttpResult badLogin = post("/api/auth/login", """
+                {"email":"%s","password":"wrong-password"}
+                """.formatted(email));
+        assertEquals(401, badLogin.status());
+        assertEquals("INVALID_CREDENTIALS", objectMapper.readTree(badLogin.body()).path("code").asText());
+
+        HttpResult loggedOut = post("/api/auth/logout", "{}");
+        assertEquals(200, loggedOut.status());
+        assertTrue(loggedOut.setCookie().contains("Max-Age=0"));
+        assertEquals(false, objectMapper.readTree(get("/api/auth/me", null).body())
+                .path("authenticated").asBoolean());
+
+        HttpResult protectedFavorites = get("/api/favorites", null);
+        assertEquals(401, protectedFavorites.status());
+        assertTrue(protectedFavorites.contentType().startsWith("application/problem+json"));
+    }
+
     private HttpResult post(String path, String json) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                 .header("Content-Type", "application/json")
@@ -99,10 +162,21 @@ class RouteApiIntegrationTest {
         HttpResponse<String> response = HttpClient.newHttpClient().send(request,
                 HttpResponse.BodyHandlers.ofString());
         return new HttpResult(response.statusCode(), response.body(),
-                response.headers().firstValue("Content-Type").orElse(""));
+                response.headers().firstValue("Content-Type").orElse(""),
+                response.headers().firstValue("Set-Cookie").orElse(""));
     }
 
-    private record HttpResult(int status, String body, String contentType) { }
+    private HttpResult get(String path, String cookie) throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET();
+        if (cookie != null) builder.header("Cookie", cookie);
+        HttpResponse<String> response = HttpClient.newHttpClient().send(builder.build(),
+                HttpResponse.BodyHandlers.ofString());
+        return new HttpResult(response.statusCode(), response.body(),
+                response.headers().firstValue("Content-Type").orElse(""),
+                response.headers().firstValue("Set-Cookie").orElse(""));
+    }
+
+    private record HttpResult(int status, String body, String contentType, String setCookie) { }
 
     private static String dataDirectory() {
         Path current = Path.of("").toAbsolutePath();

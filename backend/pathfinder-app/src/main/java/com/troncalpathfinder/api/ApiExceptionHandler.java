@@ -1,5 +1,7 @@
 package com.troncalpathfinder.api;
 
+import com.troncalpathfinder.auth.AccountAlreadyExistsException;
+import com.troncalpathfinder.auth.InvalidCredentialsException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -26,6 +28,16 @@ public final class ApiExceptionHandler {
     public ResponseEntity<ProblemDetail> algorithmMismatch(AlgorithmMismatchException exception) {
         return problem(HttpStatus.INTERNAL_SERVER_ERROR, "ALGORITHM_MISMATCH",
                 "Dijkstra and A* returned different reachability or route costs");
+    }
+
+    @ExceptionHandler(AccountAlreadyExistsException.class)
+    public ResponseEntity<ProblemDetail> accountAlreadyExists(AccountAlreadyExistsException exception) {
+        return problem(HttpStatus.CONFLICT, "EMAIL_TAKEN", exception.getMessage());
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<ProblemDetail> invalidCredentials(InvalidCredentialsException exception) {
+        return problem(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", exception.getMessage());
     }
 
     private static ResponseEntity<ProblemDetail> problem(HttpStatus status, String code, String detail) {

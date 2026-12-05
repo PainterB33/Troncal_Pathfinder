@@ -1,7 +1,7 @@
 package com.troncalpathfinder.api;
 
-final class InvalidRequestException extends RuntimeException {
-    InvalidRequestException(String message) {
+public final class InvalidRequestException extends RuntimeException {
+    public InvalidRequestException(String message) {
         super(message);
     }
 }

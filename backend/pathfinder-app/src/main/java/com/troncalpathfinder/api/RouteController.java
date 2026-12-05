@@ -1,6 +1,7 @@
 package com.troncalpathfinder.api;
 
 import java.util.List;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -15,12 +16,12 @@ public final class RouteController {
         this.routeService = routeService;
     }
 
-    @PostMapping
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     public RouteService.RouteResponse route(@RequestBody RouteService.RouteRequest request) {
         return routeService.route(request);
     }
 
-    @PostMapping("/compare")
+    @PostMapping(value = "/compare", consumes = MediaType.APPLICATION_JSON_VALUE)
     public RouteService.CompareResponse compare(@RequestBody CompareRequest request) {
         return routeService.compare(request);
     }
