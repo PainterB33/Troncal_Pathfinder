@@ -1,9 +1,23 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { api, type NetworkResponse } from './api/client';
+import MapView from './components/MapView';
 
 export default function App() {
   const { t, i18n } = useTranslation();
   const [language, setLanguage] = useState(i18n.language.startsWith('en') ? 'en' : 'es');
+  const [network, setNetwork] = useState<NetworkResponse | null>(null);
+  const [networkLoading, setNetworkLoading] = useState(true);
+  const [networkError, setNetworkError] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    api.network()
+      .then((response) => { if (active) setNetwork(response); })
+      .catch(() => { if (active) setNetworkError(true); })
+      .finally(() => { if (active) setNetworkLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   function changeLanguage(next: 'es' | 'en') {
     setLanguage(next);
@@ -45,8 +59,25 @@ export default function App() {
 
         <section className="map-panel" aria-labelledby="map-title">
           <div className="map-heading"><h2 id="map-title">{t('mapTitle')}</h2><span className="map-coordinate">BOGOTÁ · CO</span></div>
-          <div className="map-canvas" role="img" aria-label={t('mapPlaceholder')}>
-            <span className="map-placeholder">{t('mapPlaceholder')}</span>
+          <div className="map-canvas">
+            <MapView
+              network={network}
+              loading={networkLoading}
+              error={networkError}
+              labels={{
+                mapLabel: t('mapLabel'),
+                loading: t('mapLoading'),
+                error: t('mapError'),
+                empty: t('mapEmpty'),
+                transfers: t('transfers'),
+                closedLabel: t('closedLabel'),
+                worksLegend: t('worksLegend'),
+                worksOpen: t('worksOpen'),
+                worksClosed: t('worksClosed'),
+                temporaryClosure: t('temporaryClosure'),
+                stationStatus: t('trunkLegend'),
+              }}
+            />
           </div>
         </section>
       </main>

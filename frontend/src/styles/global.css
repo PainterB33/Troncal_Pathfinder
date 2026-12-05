@@ -24,7 +24,7 @@ html { min-width: 320px; background: var(--color-paper); }
 body { margin: 0; color: var(--color-ink); background: var(--color-paper); font-family: var(--font-body); font-size: 1rem; line-height: 1.5; }
 button, a { font: inherit; }
 button:focus-visible, a:focus-visible { outline: 3px solid #075985; outline-offset: 3px; }
-.app-shell { width: min(100% - 3rem, var(--content-width)); margin: 0 auto; }
+.app-shell { width: min(calc(100% - 3rem), var(--content-width)); margin: 0 auto; }
 .topbar { min-height: 5rem; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--color-rule); }
 .wordmark { display: inline-flex; align-items: center; gap: 0.7rem; color: var(--color-ink); text-decoration: none; font-family: var(--font-display); font-size: 1.45rem; font-weight: 700; letter-spacing: 0.015em; }
 .wordmark-mark { display: flex; gap: 0.15rem; }
@@ -55,19 +55,43 @@ h1 { max-width: 11ch; font-size: clamp(3rem, 6vw, 5rem); letter-spacing: -0.025e
 .map-heading { display: flex; align-items: baseline; justify-content: space-between; padding: 1rem 1.2rem; border-bottom: 1px solid var(--color-rule); }
 h2 { font-size: 1.7rem; }
 .map-coordinate { color: var(--color-muted); font-size: 0.72rem; letter-spacing: 0.12em; }
-.map-canvas { position: relative; min-height: 15rem; overflow: hidden; display: grid; place-items: center; background-color: #e4e9eb; background-image: linear-gradient(28deg, transparent 48%, #d1d9dc 49%, #d1d9dc 50%, transparent 51%), linear-gradient(152deg, transparent 48%, #d1d9dc 49%, #d1d9dc 50%, transparent 51%); background-size: 6rem 5rem, 7rem 6rem; }
-.map-placeholder { z-index: 1; max-width: 24rem; padding: 0.5rem 0.75rem; background: #f8fafbe8; color: var(--color-muted); text-align: center; }
+.map-canvas { position: relative; height: clamp(22rem, 64vh, 35rem); overflow: hidden; background: #e4e9eb; }
+.map-view { position: relative; height: 100%; }
+.leaflet-map, .leaflet-map .leaflet-container { width: 100%; height: 100%; }
+.leaflet-map .leaflet-container { background: #e4e9eb; font-family: var(--font-body); }
+.leaflet-map .leaflet-tile-pane { filter: grayscale(1) contrast(0.86) brightness(1.04); }
+.leaflet-map .leaflet-control-attribution { color: #34424a; background: rgb(248 250 251 / 88%); }
+.leaflet-map .leaflet-control-attribution a { color: #19252d; }
+.station-marker-icon { border: 0; background: transparent; }
+.station-marker { position: relative; width: var(--marker-size); height: var(--marker-size); display: grid; place-items: center; border: 2px solid #f8fafb; border-radius: 50%; background: var(--trunk-color); box-shadow: 0 1px 4px rgb(25 37 45 / 45%); color: var(--trunk-ink); font-family: var(--font-display); font-size: calc(var(--marker-size) * 0.4); font-weight: 700; line-height: 1; }
+.station-marker--works { outline: 2px dashed var(--color-signal); outline-offset: 1px; }
+.station-marker--closed { overflow: visible; background: repeating-linear-gradient(135deg, #1d2a31 0 4px, var(--color-signal) 4px 8px); }
+.station-marker--closed > span { min-width: calc(var(--marker-size) * 0.64); min-height: calc(var(--marker-size) * 0.64); display: grid; place-items: center; padding: 0 2px; border-radius: 50%; background: #19252d; color: white; }
+.station-marker--works::after, .station-marker--closed::after { position: absolute; top: -4px; right: -4px; width: 11px; height: 11px; display: grid; place-items: center; border: 1px solid #19252d; border-radius: 50%; background: var(--color-signal); color: #19252d; content: '!'; font-family: var(--font-body); font-size: 0.55rem; font-weight: 700; }
+.station-popup { display: flex; align-items: flex-start; gap: 0.6rem; min-width: 10rem; }
+.station-popup__trunk { flex: 0 0 auto; min-width: 1.6rem; padding: 0.12rem 0.25rem; border-radius: 1rem; color: white; text-align: center; font-weight: 700; }
+.station-popup > div { display: grid; gap: 0.12rem; }
+.station-popup > div > span { color: var(--color-muted); font-size: 0.78rem; }
+.station-popup .station-popup__status { margin-top: 0.2rem; color: #573e00; font-weight: 600; }
+.network-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 0.65rem 1rem; padding: 0.75rem 1rem; border-top: 1px solid var(--color-rule); background: var(--color-surface); }
+.network-legend__item { display: inline-flex; align-items: center; gap: 0.38rem; color: var(--color-muted); font-size: 0.78rem; }
+.network-legend__badge { width: 1.35rem; height: 1.35rem; display: grid; place-items: center; border: 1px solid rgb(25 37 45 / 18%); border-radius: 50%; font-size: 0.69rem; font-weight: 700; }
+.network-legend__transfer-line { width: 1.45rem; border-top: 2px dashed #58666d; }
+.network-legend__closed-swatch { width: 1.15rem; height: 1.15rem; border: 1px solid #19252d; border-radius: 50%; background: repeating-linear-gradient(135deg, #1d2a31 0 3px, var(--color-signal) 3px 6px); }
+.network-legend__works-swatch { width: 1.05rem; height: 1.05rem; border: 2px dashed #19252d; outline: 2px dashed var(--color-signal); outline-offset: 1px; border-radius: 50%; background: #f8fafb; }
+.map-status { position: absolute; z-index: 800; top: 0.8rem; left: 50%; max-width: calc(100% - 2rem); margin: 0; padding: 0.55rem 0.8rem; transform: translateX(-50%); border: 1px solid var(--color-rule); background: rgb(248 250 251 / 94%); color: var(--color-ink); text-align: center; font-size: 0.88rem; }
+.map-status--error { border-color: #ad343b; }
 .tabular-nums { font-variant-numeric: tabular-nums; }
 .site-footer { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.2rem 0 2rem; border-top: 1px solid var(--color-rule); color: var(--color-muted); font-size: 0.82rem; }
 .site-footer p { max-width: 67ch; margin: 0; }
 .site-footer a { flex: 0 0 auto; color: var(--color-ink); text-underline-offset: 0.2em; }
 @media (max-width: 680px) {
-  .app-shell { width: min(100% - 2rem, var(--content-width)); }
+  .app-shell { width: min(calc(100% - 2rem), var(--content-width)); }
   .topbar { min-height: 4.25rem; }
   .intro { grid-template-columns: 1fr; gap: 1.75rem; padding: 2.6rem 0 2rem; }
   h1 { font-size: clamp(2.8rem, 13vw, 4rem); }
   .intro-description { margin-top: 0.8rem; font-size: 1rem; }
-  .map-canvas { min-height: 13rem; }
+  .map-canvas { height: clamp(20rem, 62vh, 29rem); }
   .site-footer { display: grid; }
 }
 @media (prefers-reduced-motion: reduce) {

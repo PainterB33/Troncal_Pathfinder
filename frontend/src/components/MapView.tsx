@@ -1,0 +1,188 @@
+import { useEffect, useMemo, useState } from 'react';
+import L, { type LatLngBoundsExpression, type LatLngExpression } from 'leaflet';
+import { MapContainer, Marker, Pane, Polyline, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
+import type { NetworkEdge, NetworkResponse, NetworkStation } from '../api/client';
+
+interface MapViewProps {
+  network: NetworkResponse | null;
+  loading: boolean;
+  error: boolean;
+  tileUrl?: string;
+  onStationSelect?: (station: NetworkStation) => void;
+  labels: {
+    mapLabel: string;
+    loading: string;
+    error: string;
+    empty: string;
+    transfers: string;
+    closedLabel: string;
+    worksLegend: string;
+    worksOpen: string;
+    worksClosed: string;
+    temporaryClosure: string;
+    stationStatus: string;
+  };
+}
+
+const FALLBACK_CENTER: LatLngExpression = [4.65, -74.1];
+const FALLBACK_TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
+
+function isHexColor(value: string): boolean {
+  return /^#[\da-f]{6}$/i.test(value);
+}
+
+function contrastText(color: string): string {
+  if (!isHexColor(color)) return '#ffffff';
+  const channels = [1, 3, 5].map((offset) => Number.parseInt(color.slice(offset, offset + 2), 16) / 255);
+  const [red, green, blue] = channels.map((channel) => channel <= 0.04045
+    ? channel / 12.92
+    : ((channel + 0.055) / 1.055) ** 2.4);
+  const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  const whiteContrast = 1.05 / (luminance + 0.05);
+  const darkLuminance = 0.018;
+  const darkContrast = (luminance + 0.05) / (darkLuminance + 0.05);
+  return darkContrast > whiteContrast ? '#19252d' : '#ffffff';
+}
+
+function stationIcon(station: NetworkStation, zoom: number): L.DivIcon {
+  const size = zoom <= 10 ? 18 : zoom <= 12 ? 22 : zoom <= 14 ? 26 : 30;
+  const color = isHexColor(station.trunk.color) ? station.trunk.color : '#52616b';
+  const letter = station.trunk.letter.replace(/[&<>"']/g, '').slice(0, 2) || '?';
+  const closed = station.closedByDataset;
+  const underWorks = station.operatingStage === 2;
+  const classNames = ['station-marker', closed ? 'station-marker--closed' : '', underWorks ? 'station-marker--works' : '']
+    .filter(Boolean).join(' ');
+
+  return L.divIcon({
+    className: 'station-marker-icon',
+    html: `<span class="${classNames}" style="--trunk-color:${color};--trunk-ink:${contrastText(color)};--marker-size:${size}px"><span>${letter}</span></span>`,
+    iconSize: [size, size],
+    iconAnchor: [size / 2, size / 2],
+    popupAnchor: [0, -size / 2],
+  });
+}
+
+function NetworkBounds({ stations }: { stations: NetworkStation[] }) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (stations.length === 0) return;
+    const bounds: LatLngBoundsExpression = stations.map((station) => [station.lat, station.lon]);
+    map.fitBounds(bounds, { padding: [28, 28], maxZoom: 13 });
+  }, [map, stations]);
+
+  return null;
+}
+
+function ZoomScale({ onChange }: { onChange: (zoom: number) => void }) {
+  const map = useMapEvents({ zoomend: () => onChange(map.getZoom()) });
+  useEffect(() => onChange(map.getZoom()), [map, onChange]);
+  return null;
+}
+
+function edgeColor(edge: NetworkEdge, trunks: Map<string, string>): string {
+  if (edge.kind === 'TRANSFER') return '#58666d';
+  const color = edge.trunk ? trunks.get(edge.trunk) : undefined;
+  return color && isHexColor(color) ? color : '#52616b';
+}
+
+export default function MapView({ network, loading, error, tileUrl, onStationSelect, labels }: MapViewProps) {
+  const [zoom, setZoom] = useState(11);
+  const stations = network?.stations ?? [];
+  const stationById = useMemo(() => new Map(stations.map((station) => [station.id, station])), [stations]);
+  const trunkColors = useMemo(
+    () => new Map(stations.map((station) => [station.trunk.letter, station.trunk.color])),
+    [stations],
+  );
+  const trunks = useMemo(() => {
+    const unique = new Map<string, { letter: string; name: string; color: string }>();
+    for (const station of stations) unique.set(station.trunk.letter, station.trunk);
+    return [...unique.values()].sort((a, b) => a.letter.localeCompare(b.letter, 'es'));
+  }, [stations]);
+  const resolvedTileUrl = tileUrl || import.meta.env.VITE_TILE_URL || FALLBACK_TILE_URL;
+
+  return (
+    <div className="map-view">
+      {loading && <p className="map-status" role="status">{labels.loading}</p>}
+      {error && <p className="map-status map-status--error" role="status">{labels.error}</p>}
+      {!loading && !error && stations.length === 0 && <p className="map-status" role="status">{labels.empty}</p>}
+      <div className="leaflet-map" role="region" aria-label={labels.mapLabel}>
+        <MapContainer center={FALLBACK_CENTER} zoom={11} minZoom={9} maxZoom={18} scrollWheelZoom>
+          <TileLayer
+            attribution={'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}
+            url={resolvedTileUrl}
+            maxZoom={19}
+          />
+          <NetworkBounds stations={stations} />
+          <ZoomScale onChange={setZoom} />
+          <Pane name="network-edges" style={{ zIndex: 410 }}>
+            {network?.edges.map((edge) => {
+              const from = stationById.get(edge.from);
+              const to = stationById.get(edge.to);
+              if (!from || !to) return null;
+              const positions: LatLngExpression[] = [[from.lat, from.lon], [to.lat, to.lon]];
+              const transfer = edge.kind === 'TRANSFER';
+              return (
+                <Polyline
+                  key={`${edge.from}-${edge.to}-${edge.kind}`}
+                  positions={positions}
+                  pathOptions={{
+                    color: edgeColor(edge, trunkColors),
+                    weight: transfer ? 2.5 : 4,
+                    opacity: transfer ? 0.78 : 0.9,
+                    dashArray: transfer ? '5 7' : undefined,
+                    lineCap: 'round',
+                  }}
+                />
+              );
+            })}
+          </Pane>
+          {stations.map((station) => (
+            <Marker
+              key={station.id}
+              position={[station.lat, station.lon]}
+              icon={stationIcon(station, zoom)}
+              title={station.name}
+              alt={`${station.trunk.letter}: ${station.name}`}
+              eventHandlers={{ click: () => onStationSelect?.(station) }}
+            >
+              <Popup>
+                <div className="station-popup">
+                  <span className="station-popup__trunk" style={{ backgroundColor: isHexColor(station.trunk.color) ? station.trunk.color : '#52616b', color: contrastText(station.trunk.color) }}>
+                    {station.trunk.letter}
+                  </span>
+                  <div>
+                    <strong>{station.name}</strong>
+                    <span>{station.trunk.name}</span>
+                    {station.operatingStage === 2 && <span className="station-popup__status">{labels.worksOpen}</span>}
+                    {station.operatingStage === 3 && <span className="station-popup__status">{labels.worksClosed}</span>}
+                    {station.operatingStage === 4 && <span className="station-popup__status">{labels.temporaryClosure}</span>}
+                  </div>
+                </div>
+              </Popup>
+            </Marker>
+          ))}
+        </MapContainer>
+      </div>
+      {trunks.length > 0 && (
+        <div className="network-legend" aria-label={labels.stationStatus}>
+          {trunks.map((trunk) => (
+            <span className="network-legend__item" key={trunk.letter}>
+              <span className="network-legend__badge" style={{ backgroundColor: isHexColor(trunk.color) ? trunk.color : '#52616b', color: contrastText(trunk.color) }}>{trunk.letter}</span>
+              <span>{trunk.name}</span>
+            </span>
+          ))}
+          <span className="network-legend__item network-legend__transfer">
+            <span className="network-legend__transfer-line" aria-hidden="true" />{labels.transfers}
+          </span>
+          <span className="network-legend__item">
+            <span className="network-legend__closed-swatch" aria-hidden="true" />{labels.closedLabel}
+          </span>
+          <span className="network-legend__item">
+            <span className="network-legend__works-swatch" aria-hidden="true" />{labels.worksLegend}
+          </span>
+        </div>
+      )}
+    </div>
+  );
+}
