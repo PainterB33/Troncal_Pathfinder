@@ -2,6 +2,11 @@ package com.troncalpathfinder.importer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import com.troncalpathfinder.core.Graph;
+import com.troncalpathfinder.graphload.GraphFactory;
+import com.troncalpathfinder.graphload.NetworkGraphProvider;
+import com.troncalpathfinder.importer.NetworkDefinition;
+import com.troncalpathfinder.importer.NetworkImporter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -26,6 +31,9 @@ class NetworkPersistenceServiceIntegrationTest {
 
     @Autowired
     private NetworkPersistenceService networkPersistenceService;
+
+    @Autowired
+    private NetworkGraphProvider networkGraphProvider;
 
     @DynamicPropertySource
     static void databaseProperties(DynamicPropertyRegistry registry) {
@@ -53,6 +61,36 @@ class NetworkPersistenceServiceIntegrationTest {
         assertEquals(first.stationCount(), count("station"));
         assertEquals(first.connectionCount(), count("connection"));
         assertEquals(1, count("dataset_version"));
+    }
+
+    @Test
+    void graphLoadedFromPostgresIsIdenticalToGraphBuiltFromSourceFiles() throws Exception {
+        Path data = Path.of(dataDirectory());
+        NetworkDefinition definition = new NetworkImporter().importFiles(
+                data.resolve("raw/Estaciones_Troncales_de_TRANSMILENIO.csv"),
+                data.resolve("raw/Trazados_Troncales_de_TRANSMILENIO.geojson"),
+                data.resolve("network_links.csv"));
+        Graph fromFiles = new GraphFactory(25, 30).create(definition);
+        Graph fromDatabase = networkGraphProvider.getGraph();
+
+        assertEquals(149, fromDatabase.nodeCount());
+        assertEquals(fromFiles.nodeCount(), fromDatabase.nodeCount());
+        assertEquals(fromFiles.edgeCount(), fromDatabase.edgeCount());
+        for (int node = 0; node < fromFiles.nodeCount(); node++) {
+            assertEquals(fromFiles.idAt(node), fromDatabase.idAt(node));
+            assertEquals(fromFiles.latitudeAt(node), fromDatabase.latitudeAt(node), 0.0);
+            assertEquals(fromFiles.longitudeAt(node), fromDatabase.longitudeAt(node), 0.0);
+            assertEquals(fromFiles.edgeLimit(node) - fromFiles.firstEdge(node),
+                    fromDatabase.edgeLimit(node) - fromDatabase.firstEdge(node));
+            for (int edge = 0; edge < fromFiles.edgeLimit(node) - fromFiles.firstEdge(node); edge++) {
+                int fileEdge = fromFiles.firstEdge(node) + edge;
+                int databaseEdge = fromDatabase.firstEdge(node) + edge;
+                assertEquals(fromFiles.idAt(fromFiles.targetAt(fileEdge)),
+                        fromDatabase.idAt(fromDatabase.targetAt(databaseEdge)));
+                assertEquals(fromFiles.kindAt(fileEdge), fromDatabase.kindAt(databaseEdge));
+                assertEquals(fromFiles.baseSecondsAt(fileEdge), fromDatabase.baseSecondsAt(databaseEdge));
+            }
+        }
     }
 
     private long count(String table) {
