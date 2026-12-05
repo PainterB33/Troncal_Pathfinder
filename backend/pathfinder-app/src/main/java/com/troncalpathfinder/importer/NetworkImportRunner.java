@@ -6,11 +6,13 @@ import java.util.Arrays;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
+import org.springframework.core.annotation.Order;
 import org.springframework.core.env.Environment;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
 @Component
+@Order(1)
 public final class NetworkImportRunner implements ApplicationRunner {
     private static final System.Logger LOGGER = System.getLogger(NetworkImportRunner.class.getName());
 
