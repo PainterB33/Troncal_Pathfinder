@@ -154,11 +154,65 @@ class RouteApiIntegrationTest {
         assertTrue(protectedFavorites.contentType().startsWith("application/problem+json"));
     }
 
+    @Test
+    void favoriteEndpointsRequireSessionAndEnforceOwnership() throws Exception {
+        assertEquals(401, get("/api/favorites", null).status());
+        assertEquals(401, post("/api/favorites", """
+                {"originId":2000,"destinationId":7000,"algorithm":"ASTAR"}
+                """).status());
+        assertEquals(401, delete("/api/favorites/1", null).status());
+
+        String suffix = Long.toString(System.nanoTime());
+        String ownerCookie = registerAndGetCookie("owner-" + suffix + "@example.com");
+        String otherCookie = registerAndGetCookie("other-" + suffix + "@example.com");
+
+        HttpResult created = post("/api/favorites", """
+                {"originId":2000,"destinationId":7000,"algorithm":"ASTAR"}
+                """, ownerCookie);
+        assertEquals(201, created.status());
+        JsonNode favorite = objectMapper.readTree(created.body());
+        long favoriteId = favorite.path("id").asLong();
+        assertEquals(2000, favorite.path("origin").path("id").asInt());
+        assertEquals(7000, favorite.path("destination").path("id").asInt());
+        assertEquals("ASTAR", favorite.path("algorithm").asText());
+        assertTrue(favorite.path("origin").path("name").asText().length() > 0);
+
+        HttpResult duplicate = post("/api/favorites", """
+                {"originId":2000,"destinationId":7000,"algorithm":"ASTAR"}
+                """, ownerCookie);
+        assertEquals(favoriteId, objectMapper.readTree(duplicate.body()).path("id").asLong());
+        assertEquals(1, objectMapper.readTree(get("/api/favorites", ownerCookie).body()).size());
+        assertEquals(0, objectMapper.readTree(get("/api/favorites", otherCookie).body()).size());
+
+        HttpResult forbidden = delete("/api/favorites/" + favoriteId, otherCookie);
+        assertEquals(403, forbidden.status());
+        assertEquals("FAVORITE_FORBIDDEN", objectMapper.readTree(forbidden.body()).path("code").asText());
+
+        HttpResult missing = delete("/api/favorites/999999", ownerCookie);
+        assertEquals(404, missing.status());
+        assertEquals("FAVORITE_NOT_FOUND", objectMapper.readTree(missing.body()).path("code").asText());
+
+        assertEquals(204, delete("/api/favorites/" + favoriteId, ownerCookie).status());
+        assertEquals(0, objectMapper.readTree(get("/api/favorites", ownerCookie).body()).size());
+    }
+
+    private String registerAndGetCookie(String email) throws Exception {
+        HttpResult response = post("/api/auth/register", """
+                {"email":"%s","password":"favorite-password"}
+                """.formatted(email));
+        assertEquals(201, response.status());
+        return response.setCookie().split(";", 2)[0];
+    }
+
     private HttpResult post(String path, String json) throws Exception {
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
-                .header("Content-Type", "application/json")
-                .POST(HttpRequest.BodyPublishers.ofString(json))
-                .build();
+        return post(path, json, null);
+    }
+
+    private HttpResult post(String path, String json, String cookie) throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
+                .header("Content-Type", "application/json");
+        if (cookie != null) builder.header("Cookie", cookie);
+        HttpRequest request = builder.POST(HttpRequest.BodyPublishers.ofString(json)).build();
         HttpResponse<String> response = HttpClient.newHttpClient().send(request,
                 HttpResponse.BodyHandlers.ofString());
         return new HttpResult(response.statusCode(), response.body(),
@@ -168,6 +222,16 @@ class RouteApiIntegrationTest {
 
     private HttpResult get(String path, String cookie) throws Exception {
         HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).GET();
+        if (cookie != null) builder.header("Cookie", cookie);
+        HttpResponse<String> response = HttpClient.newHttpClient().send(builder.build(),
+                HttpResponse.BodyHandlers.ofString());
+        return new HttpResult(response.statusCode(), response.body(),
+                response.headers().firstValue("Content-Type").orElse(""),
+                response.headers().firstValue("Set-Cookie").orElse(""));
+    }
+
+    private HttpResult delete(String path, String cookie) throws Exception {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path)).DELETE();
         if (cookie != null) builder.header("Cookie", cookie);
         HttpResponse<String> response = HttpClient.newHttpClient().send(builder.build(),
                 HttpResponse.BodyHandlers.ofString());

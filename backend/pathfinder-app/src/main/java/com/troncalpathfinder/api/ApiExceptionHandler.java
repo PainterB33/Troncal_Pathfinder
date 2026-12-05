@@ -40,6 +40,16 @@ public final class ApiExceptionHandler {
         return problem(HttpStatus.UNAUTHORIZED, "INVALID_CREDENTIALS", exception.getMessage());
     }
 
+    @ExceptionHandler(FavoriteForbiddenException.class)
+    public ResponseEntity<ProblemDetail> favoriteForbidden(FavoriteForbiddenException exception) {
+        return problem(HttpStatus.FORBIDDEN, "FAVORITE_FORBIDDEN", exception.getMessage());
+    }
+
+    @ExceptionHandler(FavoriteNotFoundException.class)
+    public ResponseEntity<ProblemDetail> favoriteNotFound(FavoriteNotFoundException exception) {
+        return problem(HttpStatus.NOT_FOUND, "FAVORITE_NOT_FOUND", exception.getMessage());
+    }
+
     private static ResponseEntity<ProblemDetail> problem(HttpStatus status, String code, String detail) {
         ProblemDetail body = ProblemDetail.forStatusAndDetail(status, detail);
         body.setTitle(status.getReasonPhrase());
