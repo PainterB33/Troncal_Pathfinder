@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Fragment } from 'react';
 import L, { type LatLngBoundsExpression, type LatLngExpression } from 'leaflet';
 import { MapContainer, Marker, Pane, Polyline, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
-import type { NetworkEdge, NetworkResponse, NetworkStation } from '../api/client';
+import type { NetworkEdge, NetworkResponse, NetworkStation, RouteResponse } from '../api/client';
 
 interface MapViewProps {
   network: NetworkResponse | null;
+  route: RouteResponse | null;
   loading: boolean;
   error: boolean;
   tileUrl?: string;
@@ -74,6 +76,21 @@ function NetworkBounds({ stations }: { stations: NetworkStation[] }) {
   return null;
 }
 
+function RouteBounds({ path }: { path: RouteResponse['path'] }) {
+  const map = useMap();
+
+  useEffect(() => {
+    if (path.length === 1) {
+      map.setView([path[0].lat, path[0].lon], Math.max(map.getZoom(), 13));
+    } else if (path.length > 1) {
+      const bounds: LatLngBoundsExpression = path.map((step) => [step.lat, step.lon]);
+      map.fitBounds(bounds, { padding: [52, 52], maxZoom: 15 });
+    }
+  }, [map, path]);
+
+  return null;
+}
+
 function ZoomScale({ onChange }: { onChange: (zoom: number) => void }) {
   const map = useMapEvents({ zoomend: () => onChange(map.getZoom()) });
   useEffect(() => onChange(map.getZoom()), [map, onChange]);
@@ -86,7 +103,7 @@ function edgeColor(edge: NetworkEdge, trunks: Map<string, string>): string {
   return color && isHexColor(color) ? color : '#52616b';
 }
 
-export default function MapView({ network, loading, error, tileUrl, onStationSelect, labels }: MapViewProps) {
+export default function MapView({ network, route, loading, error, tileUrl, onStationSelect, labels }: MapViewProps) {
   const [zoom, setZoom] = useState(11);
   const stations = network?.stations ?? [];
   const stationById = useMemo(() => new Map(stations.map((station) => [station.id, station])), [stations]);
@@ -99,6 +116,7 @@ export default function MapView({ network, loading, error, tileUrl, onStationSel
     for (const station of stations) unique.set(station.trunk.letter, station.trunk);
     return [...unique.values()].sort((a, b) => a.letter.localeCompare(b.letter, 'es'));
   }, [stations]);
+  const routePath = route && (route.status === 'OK' || route.status === 'ALREADY_THERE') ? route.path : [];
   const resolvedTileUrl = tileUrl || import.meta.env.VITE_TILE_URL || FALLBACK_TILE_URL;
 
   return (
@@ -114,6 +132,7 @@ export default function MapView({ network, loading, error, tileUrl, onStationSel
             maxZoom={19}
           />
           <NetworkBounds stations={stations} />
+          <RouteBounds path={routePath} />
           <ZoomScale onChange={setZoom} />
           <Pane name="network-edges" style={{ zIndex: 410 }}>
             {network?.edges.map((edge) => {
@@ -134,6 +153,35 @@ export default function MapView({ network, loading, error, tileUrl, onStationSel
                     lineCap: 'round',
                   }}
                 />
+              );
+            })}
+          </Pane>
+          <Pane name="selected-route" style={{ zIndex: 500 }}>
+            {routePath.slice(0, -1).map((step, index) => {
+              const next = routePath[index + 1];
+              const transfer = step.legToNext === 'TRANSFER';
+              const routeColor = transfer
+                ? '#f5c84b'
+                : step.trunkLetter && isHexColor(trunkColors.get(step.trunkLetter) ?? '')
+                  ? trunkColors.get(step.trunkLetter)!
+                  : '#52616b';
+              return (
+                <Fragment key={`${step.stationId}-${next.stationId}`}>
+                  <Polyline
+                    positions={[[step.lat, step.lon], [next.lat, next.lon]]}
+                    pathOptions={{ color: transfer ? '#19252d' : '#f8fafb', weight: transfer ? 10 : 12, opacity: 0.95, lineCap: 'round' }}
+                  />
+                  <Polyline
+                    positions={[[step.lat, step.lon], [next.lat, next.lon]]}
+                    pathOptions={{
+                      color: routeColor,
+                      weight: transfer ? 5 : 7,
+                      opacity: 1,
+                      dashArray: transfer ? '5 7' : undefined,
+                      lineCap: 'round',
+                    }}
+                  />
+                </Fragment>
               );
             })}
           </Pane>

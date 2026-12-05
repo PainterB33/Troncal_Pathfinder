@@ -1,5 +1,5 @@
 export class ApiError extends Error {
-  constructor(message: string, readonly status: number) {
+  constructor(message: string, readonly status: number, readonly code?: string) {
     super(message);
     this.name = 'ApiError';
   }
@@ -13,8 +13,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   });
 
   if (!response.ok) {
-    const detail = await response.json().catch(() => null) as { detail?: string; title?: string } | null;
-    throw new ApiError(detail?.detail ?? detail?.title ?? `Request failed (${response.status})`, response.status);
+    const detail = await response.json().catch(() => null) as { detail?: string; title?: string; code?: string } | null;
+    throw new ApiError(detail?.detail ?? detail?.title ?? `Request failed (${response.status})`, response.status, detail?.code);
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
@@ -59,7 +59,7 @@ export const api = {
   meta: () => request<MetaResponse>('/api/meta'),
   network: () => request<NetworkResponse>('/api/network'),
   stations: (query: string, signal?: AbortSignal) => request<StationSuggestion[]>(`/api/stations?q=${encodeURIComponent(query)}`, { signal }),
-  route: (body: RouteRequest) => request<RouteResponse>('/api/routes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
+  route: (body: RouteRequest, signal?: AbortSignal) => request<RouteResponse>('/api/routes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal }),
   compare: (body: Omit<RouteRequest, 'algorithm'>) => request<CompareResponse>('/api/routes/compare', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   me: () => request<Account>('/api/auth/me'),
   register: (email: string, password: string, lang: string) => request<Account>('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, lang }) }),

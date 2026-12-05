@@ -63,8 +63,46 @@ h1 { max-width: 11ch; font-size: clamp(3rem, 6vw, 5rem); letter-spacing: -0.025e
 .station-search__status { position: absolute; z-index: 30; top: calc(100% + 0.3rem); left: 0; padding: 0.35rem 0.5rem; border: 1px solid var(--color-rule); background: var(--color-surface); color: var(--color-muted); font-size: 0.8rem; }
 .field-connector { position: absolute; z-index: 0; top: 1.15rem; left: 0.6rem; height: 2.35rem; border-left: 1px dashed var(--color-muted); }
 .map-select-hint { margin: 0.4rem 0 0; color: var(--color-muted); font-size: 0.82rem; }
+.route-algorithm { display: grid; gap: 0.25rem; margin-top: 0.8rem; color: var(--color-muted); font-size: 0.82rem; }
+.route-algorithm select { width: 100%; min-width: 0; min-height: 2.6rem; padding: 0.35rem 0.55rem; border: 1px solid var(--color-rule); border-radius: 0; background: var(--color-surface); color: var(--color-ink); font-weight: 600; }
+.route-algorithm select:focus-visible { outline: 3px solid #075985; outline-offset: 2px; }
 .compare-button { width: 100%; min-height: 2.9rem; margin-top: 0.8rem; border: 0; background: var(--color-ink); color: white; font-weight: 600; }
 .compare-button:disabled { opacity: 0.52; cursor: not-allowed; }
+.route-request-error { margin: 0.6rem 0 0; color: #9b2228; font-size: 0.9rem; }
+.result-panel { margin: -0.8rem 0 2rem; padding: 1.2rem 1.35rem; border-top: 3px solid var(--color-route-red); background: var(--color-surface); }
+.result-panel__heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+.result-panel__heading h2 { font-size: 1.8rem; }
+.result-panel__heading p { margin: 0.35rem 0 0; color: var(--color-muted); }
+.result-panel__duration { color: var(--color-ink); font-family: var(--font-display); font-size: 1.6rem; }
+.result-panel__message { margin: 0.9rem 0 0; padding: 0.65rem 0.8rem; border-left: 3px solid var(--color-signal); background: #f2f4ed; color: var(--color-ink); }
+.route-metrics { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.75rem; margin: 1.1rem 0 0; }
+.route-metrics > div { min-width: 0; padding-left: 0.7rem; border-left: 1px solid var(--color-rule); }
+.route-metrics dt { color: var(--color-muted); font-size: 0.78rem; }
+.route-metrics dd { margin: 0.15rem 0 0; font-family: var(--font-display); font-size: 1.35rem; font-weight: 600; }
+.result-panel__steps { margin-top: 1.15rem; padding-top: 0.9rem; border-top: 1px solid var(--color-rule); }
+.result-panel__steps h3 { margin: 0 0 0.8rem; font-family: var(--font-display); font-size: 1.35rem; font-weight: 600; }
+.route-diagram { display: grid; gap: 0.35rem; max-width: 42rem; }
+.ride-segment { position: relative; display: grid; grid-template-columns: 1.45rem minmax(0, 1fr); column-gap: 0.65rem; padding: 0.1rem 0 0.35rem; }
+.ride-segment__rail { position: absolute; z-index: 0; top: 2.25rem; bottom: 0.6rem; left: 0.58rem; width: 4px; border-radius: 2px; background: var(--trunk-color); }
+.ride-segment__heading { grid-column: 2; display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.4rem; color: var(--color-muted); font-size: 0.82rem; }
+.ride-segment__badge { min-width: 1.45rem; height: 1.45rem; display: grid; place-items: center; padding: 0 0.2rem; border: 2px solid var(--trunk-color); border-radius: 50%; background: var(--color-surface); color: var(--color-ink); font-weight: 700; }
+.ride-segment__stops { z-index: 1; grid-column: 1 / -1; display: grid; grid-template-columns: 1.45rem minmax(0, 1fr); column-gap: 0.65rem; row-gap: 0.25rem; }
+.ride-stop { grid-column: 1 / -1; display: grid; grid-template-columns: 1.45rem minmax(0, 1fr); align-items: center; column-gap: 0.65rem; min-height: 1.8rem; }
+.route-point { z-index: 1; grid-column: 1; justify-self: center; width: 0.9rem; height: 0.9rem; border: 3px solid var(--trunk-color); border-radius: 50%; background: var(--color-surface); }
+.route-point--small { width: 0.5rem; height: 0.5rem; border-width: 2px; }
+.route-point--transfer, .route-point--large { width: 1.2rem; height: 1.2rem; border: 3px solid var(--color-ink); background: var(--color-signal); }
+.ride-stop strong, .ride-stop > span:last-child { grid-column: 2; min-width: 0; }
+.ride-stop--intermediate { color: var(--color-muted); font-size: 0.9rem; }
+.ride-stop__toggle { grid-column: 2; justify-self: start; padding: 0.15rem 0; border: 0; background: none; color: var(--color-ink); font-size: 0.82rem; text-decoration: underline; text-underline-offset: 0.18em; cursor: pointer; }
+.transfer-segment { position: relative; display: grid; grid-template-columns: 1.45rem minmax(0, 1fr); column-gap: 0.65rem; padding: 0.15rem 0 0.5rem; }
+.transfer-segment__point { z-index: 1; display: grid; place-items: start center; }
+.transfer-segment__point > span { width: 1.2rem; height: 1.2rem; border: 3px solid var(--color-ink); border-radius: 50%; background: var(--color-signal); }
+.transfer-segment__body { display: grid; justify-items: start; gap: 0.2rem; }
+.transfer-segment__label { color: var(--color-muted); font-size: 0.78rem; font-weight: 700; }
+.transfer-segment__connector { height: 0.75rem; margin-left: 0.55rem; border-left: 2px dashed var(--color-muted); }
+.route-same-station { display: flex; align-items: center; gap: 0.6rem; color: var(--color-ink); }
+.route-same-station > span:last-child { color: var(--color-muted); font-size: 0.9rem; }
+.result-panel__estimate-note { margin: 0.9rem 0 0; color: var(--color-muted); font-size: 0.82rem; }
 .map-panel { margin: 0 0 2rem; border: 1px solid var(--color-rule); background: var(--color-surface); }
 .map-heading { display: flex; align-items: baseline; justify-content: space-between; padding: 1rem 1.2rem; border-bottom: 1px solid var(--color-rule); }
 h2 { font-size: 1.7rem; }
@@ -105,6 +143,8 @@ h2 { font-size: 1.7rem; }
   .intro { grid-template-columns: 1fr; gap: 1.75rem; padding: 2.6rem 0 2rem; }
   h1 { font-size: clamp(2.8rem, 13vw, 4rem); }
   .intro-description { margin-top: 0.8rem; font-size: 1rem; }
+  .route-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0.85rem; }
+  .result-panel { padding: 1rem; }
   .map-canvas { height: clamp(20rem, 62vh, 29rem); }
   .site-footer { display: grid; }
 }

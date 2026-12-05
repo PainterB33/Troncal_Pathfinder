@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, type NetworkResponse, type StationSuggestion } from './api/client';
+import { api, ApiError, type NetworkResponse, type RouteRequest, type RouteResponse, type StationSuggestion } from './api/client';
 import MapView from './components/MapView';
+import ResultPanel from './components/ResultPanel';
 import StationSearch from './components/StationSearch';
 
 export default function App() {
@@ -13,6 +14,11 @@ export default function App() {
   const [origin, setOrigin] = useState<StationSuggestion | null>(null);
   const [destination, setDestination] = useState<StationSuggestion | null>(null);
   const [activeField, setActiveField] = useState<'origin' | 'destination'>('origin');
+  const [algorithm, setAlgorithm] = useState<RouteRequest['algorithm']>('ASTAR');
+  const [routeResult, setRouteResult] = useState<RouteResponse | null>(null);
+  const [routeError, setRouteError] = useState<string | null>(null);
+  const [routeLoading, setRouteLoading] = useState(false);
+  const routeController = useRef<AbortController | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -22,6 +28,58 @@ export default function App() {
       .finally(() => { if (active) setNetworkLoading(false); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => () => routeController.current?.abort(), []);
+
+  function clearRoute() {
+    routeController.current?.abort();
+    routeController.current = null;
+    setRouteResult(null);
+    setRouteError(null);
+    setRouteLoading(false);
+  }
+
+  function selectOrigin(station: StationSuggestion | null) {
+    setOrigin(station);
+    clearRoute();
+  }
+
+  function selectDestination(station: StationSuggestion | null) {
+    setDestination(station);
+    clearRoute();
+  }
+
+  async function calculateRoute(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!origin || !destination) return;
+
+    routeController.current?.abort();
+    const controller = new AbortController();
+    routeController.current = controller;
+    setRouteLoading(true);
+    setRouteResult(null);
+    setRouteError(null);
+
+    try {
+      const result = await api.route({
+        originId: origin.id,
+        destinationId: destination.id,
+        algorithm,
+      }, controller.signal);
+      if (!controller.signal.aborted) setRouteResult(result);
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      if (error instanceof ApiError && error.code === 'STATION_NOT_FOUND') setRouteError('routeStationMissing');
+      else if (error instanceof ApiError && error.code === 'INVALID_REQUEST') setRouteError('routeValidationError');
+      else if (error instanceof ApiError) setRouteError(error.status >= 500 ? 'routeServerError' : 'routeValidationError');
+      else setRouteError('routeConnectionError');
+    } finally {
+      if (routeController.current === controller) {
+        routeController.current = null;
+        setRouteLoading(false);
+      }
+    }
+  }
 
   function changeLanguage(next: 'es' | 'en') {
     setLanguage(next);
@@ -49,7 +107,7 @@ export default function App() {
             <h1 id="intro-title">{t('introTitle')}</h1>
             <p className="intro-description">{t('introBody')}</p>
           </div>
-          <div className="route-form" aria-label={t('routeSearch')}>
+          <form className="route-form" aria-label={t('routeSearch')} onSubmit={calculateRoute} aria-busy={routeLoading}>
             <div className="route-fields">
               <StationSearch
                 field="origin"
@@ -61,7 +119,7 @@ export default function App() {
                 searchingLabel={t('searchingStations')}
                 noResultsLabel={t('noStationMatches')}
                 errorLabel={t('stationSearchError')}
-                onSelect={setOrigin}
+                onSelect={selectOrigin}
                 onFocus={() => setActiveField('origin')}
               />
               <span className="field-connector" aria-hidden="true" />
@@ -75,28 +133,75 @@ export default function App() {
                 searchingLabel={t('searchingStations')}
                 noResultsLabel={t('noStationMatches')}
                 errorLabel={t('stationSearchError')}
-                onSelect={setDestination}
+                onSelect={selectDestination}
                 onFocus={() => setActiveField('destination')}
               />
             </div>
             <p className="map-select-hint" aria-live="polite">
               {t('mapChooseHint', { field: t(activeField) })}
             </p>
-            <button className="compare-button" type="button" disabled>{t('compare')}</button>
-          </div>
+            <label className="route-algorithm">
+              <span>{t('algorithm')}</span>
+              <select
+                value={algorithm}
+                onChange={(event) => {
+                  setAlgorithm(event.currentTarget.value as RouteRequest['algorithm']);
+                  clearRoute();
+                }}
+              >
+                <option value="BFS">{t('algorithmBfs')}</option>
+                <option value="DIJKSTRA">{t('algorithmDijkstra')}</option>
+                <option value="ASTAR">{t('algorithmAstar')}</option>
+              </select>
+            </label>
+            <button className="compare-button" type="submit" disabled={!origin || !destination || routeLoading}>
+              {routeLoading ? t('calculatingRoute') : t('calculateRoute')}
+            </button>
+            {routeError && <p className="route-request-error" role="alert">{t(routeError)}</p>}
+          </form>
         </section>
+
+        {routeResult && (
+          <ResultPanel
+            result={routeResult}
+            language={language}
+            algorithmLabel={t(`algorithm${routeResult.algorithm === 'BFS' ? 'Bfs' : routeResult.algorithm === 'DIJKSTRA' ? 'Dijkstra' : 'Astar'}`)}
+            trunks={[...new Map((network?.stations ?? []).map((station) => [station.trunk.letter, station.trunk])).values()]}
+            labels={{
+              heading: t('resultHeading'),
+              estimatedTime: t('estimatedTime'),
+              stops: t('stops'),
+              transfers: t('resultTransfers'),
+              explored: t('explored'),
+              computeTime: t('computeTime'),
+              estimateNote: t('estimateNote'),
+              alreadyThere: t('alreadyThere'),
+              noRoute: t('noRoute'),
+              endpointClosed: t('endpointClosed'),
+              steps: t('steps'),
+              routeDiagram: t('routeDiagram'),
+              transfer: t('transfer'),
+              unknownTrunk: t('unknownTrunk'),
+              stationCount: (count) => t(count === 1 ? 'oneIntermediate' : 'manyIntermediates', { count }),
+              expand: t('expandStops'),
+              collapse: t('collapseStops'),
+              sameStation: t('sameStation'),
+            }}
+          />
+        )}
 
         <section className="map-panel" aria-labelledby="map-title">
           <div className="map-heading"><h2 id="map-title">{t('mapTitle')}</h2><span className="map-coordinate">BOGOTÁ · CO</span></div>
           <div className="map-canvas">
             <MapView
               network={network}
+              route={routeResult}
               loading={networkLoading}
               error={networkError}
               onStationSelect={(station) => {
                 const choice = { id: station.id, name: station.name };
-                if (activeField === 'origin') setOrigin(choice);
-                else setDestination(choice);
+                if (activeField === 'origin') selectOrigin(choice);
+                else selectDestination(choice);
               }}
               labels={{
                 mapLabel: t('mapLabel'),
