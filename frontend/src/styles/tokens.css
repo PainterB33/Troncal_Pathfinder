@@ -1,0 +1,21 @@
+:root {
+  color-scheme: light;
+  --color-paper: #edf1f3;
+  --color-surface: #f8fafb;
+  --color-ink: #19252d;
+  --color-muted: #5e6b73;
+  --color-rule: #c8d0d4;
+  --color-route-red: #c5363e;
+  --color-route-green: #138365;
+  --color-route-blue: #2878a8;
+  --color-signal: #f5c84b;
+  --font-display: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+  --font-body: 'Source Sans 3', 'Segoe UI', sans-serif;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --content-width: 76rem;
+}
