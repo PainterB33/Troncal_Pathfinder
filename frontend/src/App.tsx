@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError, type NetworkResponse, type RouteRequest, type RouteResponse, type StationSuggestion } from './api/client';
 import MapView from './components/MapView';
@@ -18,7 +18,18 @@ export default function App() {
   const [routeResult, setRouteResult] = useState<RouteResponse | null>(null);
   const [routeError, setRouteError] = useState<string | null>(null);
   const [routeLoading, setRouteLoading] = useState(false);
+  const [manualClosedStationIds, setManualClosedStationIds] = useState<Set<number>>(() => new Set());
+  const [respectDatasetClosures, setRespectDatasetClosures] = useState(true);
+  const [hasCalculatedRoute, setHasCalculatedRoute] = useState(false);
   const routeController = useRef<AbortController | null>(null);
+  const datasetClosedStationIds = useMemo(
+    () => (network?.stations ?? []).filter((station) => station.closedByDataset).map((station) => station.id),
+    [network],
+  );
+  const closedStationIds = useMemo(() => [...new Set([
+    ...manualClosedStationIds,
+    ...(respectDatasetClosures ? datasetClosedStationIds : []),
+  ])].sort((a, b) => a - b), [datasetClosedStationIds, manualClosedStationIds, respectDatasetClosures]);
 
   useEffect(() => {
     let active = true;
@@ -37,6 +48,7 @@ export default function App() {
     setRouteResult(null);
     setRouteError(null);
     setRouteLoading(false);
+    setHasCalculatedRoute(false);
   }
 
   function selectOrigin(station: StationSuggestion | null) {
@@ -49,8 +61,7 @@ export default function App() {
     clearRoute();
   }
 
-  async function calculateRoute(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function runRouteCalculation(blockedStationIds: number[]) {
     if (!origin || !destination) return;
 
     routeController.current?.abort();
@@ -59,12 +70,14 @@ export default function App() {
     setRouteLoading(true);
     setRouteResult(null);
     setRouteError(null);
+    setHasCalculatedRoute(true);
 
     try {
       const result = await api.route({
         originId: origin.id,
         destinationId: destination.id,
         algorithm,
+        closedStationIds: blockedStationIds,
       }, controller.signal);
       if (!controller.signal.aborted) setRouteResult(result);
     } catch (error) {
@@ -79,6 +92,30 @@ export default function App() {
         setRouteLoading(false);
       }
     }
+  }
+
+  function calculateRoute(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void runRouteCalculation(closedStationIds);
+  }
+
+  function toggleStationClosure(stationId: number) {
+    const nextManualClosures = new Set(manualClosedStationIds);
+    if (nextManualClosures.has(stationId)) nextManualClosures.delete(stationId);
+    else nextManualClosures.add(stationId);
+    setManualClosedStationIds(nextManualClosures);
+
+    const nextBlockedIds = new Set(respectDatasetClosures ? datasetClosedStationIds : []);
+    for (const id of nextManualClosures) nextBlockedIds.add(id);
+    if (hasCalculatedRoute) void runRouteCalculation([...nextBlockedIds].sort((a, b) => a - b));
+  }
+
+  function toggleDatasetClosures() {
+    const nextRespect = !respectDatasetClosures;
+    setRespectDatasetClosures(nextRespect);
+    const nextBlockedIds = new Set(manualClosedStationIds);
+    if (nextRespect) for (const id of datasetClosedStationIds) nextBlockedIds.add(id);
+    if (hasCalculatedRoute) void runRouteCalculation([...nextBlockedIds].sort((a, b) => a - b));
   }
 
   function changeLanguage(next: 'es' | 'en') {
@@ -176,7 +213,7 @@ export default function App() {
               computeTime: t('computeTime'),
               estimateNote: t('estimateNote'),
               alreadyThere: t('alreadyThere'),
-              noRoute: t('noRoute'),
+              noRoute: closedStationIds.length > 0 ? t('noRouteWithClosures') : t('noRoute'),
               endpointClosed: t('endpointClosed'),
               steps: t('steps'),
               routeDiagram: t('routeDiagram'),
@@ -191,11 +228,29 @@ export default function App() {
         )}
 
         <section className="map-panel" aria-labelledby="map-title">
-          <div className="map-heading"><h2 id="map-title">{t('mapTitle')}</h2><span className="map-coordinate">BOGOTÁ · CO</span></div>
+          <div className="map-heading">
+            <h2 id="map-title">{t('mapTitle')}</h2>
+            <div className="map-heading__controls">
+              <label className="dataset-closure-toggle">
+                <input
+                  type="checkbox"
+                  checked={respectDatasetClosures}
+                  onChange={toggleDatasetClosures}
+                  disabled={networkLoading || networkError}
+                />
+              <span>{t('respectDatasetClosures')} <b className="dataset-closure-count">{datasetClosedStationIds.length}</b></span>
+              </label>
+              <span className="map-coordinate">BOGOTÁ · CO</span>
+            </div>
+          </div>
           <div className="map-canvas">
             <MapView
               network={network}
               route={routeResult}
+              closedStationIds={closedStationIds}
+              manualClosedStationIds={[...manualClosedStationIds]}
+              onToggleStationClosure={toggleStationClosure}
+              respectDatasetClosures={respectDatasetClosures}
               loading={networkLoading}
               error={networkError}
               onStationSelect={(station) => {
@@ -215,6 +270,11 @@ export default function App() {
                 worksClosed: t('worksClosed'),
                 temporaryClosure: t('temporaryClosure'),
                 stationStatus: t('trunkLegend'),
+                closeStation: t('closeStation'),
+                reopenStation: t('reopenStation'),
+                restoreDatasetState: t('restoreDatasetState'),
+                manualClosure: t('manualClosure'),
+                datasetClosureIgnored: t('datasetClosureIgnored'),
               }}
             />
           </div>

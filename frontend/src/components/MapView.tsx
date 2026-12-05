@@ -7,6 +7,10 @@ import type { NetworkEdge, NetworkResponse, NetworkStation, RouteResponse } from
 interface MapViewProps {
   network: NetworkResponse | null;
   route: RouteResponse | null;
+  closedStationIds: number[];
+  manualClosedStationIds: number[];
+  onToggleStationClosure?: (stationId: number) => void;
+  respectDatasetClosures: boolean;
   loading: boolean;
   error: boolean;
   tileUrl?: string;
@@ -23,6 +27,11 @@ interface MapViewProps {
     worksClosed: string;
     temporaryClosure: string;
     stationStatus: string;
+    closeStation: string;
+    reopenStation: string;
+    restoreDatasetState: string;
+    manualClosure: string;
+    datasetClosureIgnored: string;
   };
 }
 
@@ -46,13 +55,18 @@ function contrastText(color: string): string {
   return darkContrast > whiteContrast ? '#19252d' : '#ffffff';
 }
 
-function stationIcon(station: NetworkStation, zoom: number): L.DivIcon {
+function stationIcon(station: NetworkStation, zoom: number, isClosed: boolean, datasetClosureIgnored: boolean): L.DivIcon {
   const size = zoom <= 10 ? 18 : zoom <= 12 ? 22 : zoom <= 14 ? 26 : 30;
   const color = isHexColor(station.trunk.color) ? station.trunk.color : '#52616b';
   const letter = station.trunk.letter.replace(/[&<>"']/g, '').slice(0, 2) || '?';
-  const closed = station.closedByDataset;
+  const closed = isClosed;
   const underWorks = station.operatingStage === 2;
-  const classNames = ['station-marker', closed ? 'station-marker--closed' : '', underWorks ? 'station-marker--works' : '']
+  const classNames = [
+    'station-marker',
+    closed ? 'station-marker--closed' : '',
+    underWorks && !closed ? 'station-marker--works' : '',
+    datasetClosureIgnored ? 'station-marker--dataset-open' : '',
+  ]
     .filter(Boolean).join(' ');
 
   return L.divIcon({
@@ -103,7 +117,19 @@ function edgeColor(edge: NetworkEdge, trunks: Map<string, string>): string {
   return color && isHexColor(color) ? color : '#52616b';
 }
 
-export default function MapView({ network, route, loading, error, tileUrl, onStationSelect, labels }: MapViewProps) {
+export default function MapView({
+  network,
+  route,
+  closedStationIds,
+  manualClosedStationIds,
+  onToggleStationClosure,
+  respectDatasetClosures,
+  loading,
+  error,
+  tileUrl,
+  onStationSelect,
+  labels,
+}: MapViewProps) {
   const [zoom, setZoom] = useState(11);
   const stations = network?.stations ?? [];
   const stationById = useMemo(() => new Map(stations.map((station) => [station.id, station])), [stations]);
@@ -117,6 +143,8 @@ export default function MapView({ network, route, loading, error, tileUrl, onSta
     return [...unique.values()].sort((a, b) => a.letter.localeCompare(b.letter, 'es'));
   }, [stations]);
   const routePath = route && (route.status === 'OK' || route.status === 'ALREADY_THERE') ? route.path : [];
+  const closedIds = useMemo(() => new Set(closedStationIds), [closedStationIds]);
+  const manualClosedIds = useMemo(() => new Set(manualClosedStationIds), [manualClosedStationIds]);
   const resolvedTileUrl = tileUrl || import.meta.env.VITE_TILE_URL || FALLBACK_TILE_URL;
 
   return (
@@ -186,29 +214,46 @@ export default function MapView({ network, route, loading, error, tileUrl, onSta
             })}
           </Pane>
           {stations.map((station) => (
-            <Marker
-              key={station.id}
-              position={[station.lat, station.lon]}
-              icon={stationIcon(station, zoom)}
-              title={station.name}
-              alt={`${station.trunk.letter}: ${station.name}`}
-              eventHandlers={{ click: () => onStationSelect?.(station) }}
-            >
-              <Popup>
-                <div className="station-popup">
-                  <span className="station-popup__trunk" style={{ backgroundColor: isHexColor(station.trunk.color) ? station.trunk.color : '#52616b', color: contrastText(station.trunk.color) }}>
-                    {station.trunk.letter}
-                  </span>
-                  <div>
-                    <strong>{station.name}</strong>
-                    <span>{station.trunk.name}</span>
-                    {station.operatingStage === 2 && <span className="station-popup__status">{labels.worksOpen}</span>}
-                    {station.operatingStage === 3 && <span className="station-popup__status">{labels.worksClosed}</span>}
-                    {station.operatingStage === 4 && <span className="station-popup__status">{labels.temporaryClosure}</span>}
-                  </div>
-                </div>
-              </Popup>
-            </Marker>
+            (() => {
+              const isClosed = closedIds.has(station.id);
+              const manuallyClosed = manualClosedIds.has(station.id);
+              const datasetClosureIgnored = station.closedByDataset && !isClosed;
+              const datasetClosureApplied = station.closedByDataset && isClosed && !manuallyClosed;
+              return (
+                <Marker
+                  key={station.id}
+                  position={[station.lat, station.lon]}
+                  icon={stationIcon(station, zoom, isClosed, datasetClosureIgnored)}
+                  title={station.name}
+                  alt={`${station.trunk.letter}: ${station.name}`}
+                  eventHandlers={{ click: () => onStationSelect?.(station) }}
+                >
+                  <Popup>
+                    <div className="station-popup">
+                      <span className="station-popup__trunk" style={{ backgroundColor: isHexColor(station.trunk.color) ? station.trunk.color : '#52616b', color: contrastText(station.trunk.color) }}>
+                        {station.trunk.letter}
+                      </span>
+                      <div className="station-popup__details">
+                        <strong>{station.name}</strong>
+                        <span>{station.trunk.name}</span>
+                        {manuallyClosed && <span className="station-popup__status">{labels.manualClosure}</span>}
+                        {datasetClosureApplied && station.operatingStage === 3 && <span className="station-popup__status">{labels.worksClosed}</span>}
+                        {datasetClosureApplied && station.operatingStage === 4 && <span className="station-popup__status">{labels.temporaryClosure}</span>}
+                        {datasetClosureIgnored && <span className="station-popup__status">{labels.datasetClosureIgnored}</span>}
+                        {!isClosed && station.operatingStage === 2 && <span className="station-popup__status">{labels.worksOpen}</span>}
+                        {manuallyClosed ? (
+                          <button className="station-popup__action" type="button" onClick={() => onToggleStationClosure?.(station.id)}>
+                            {station.closedByDataset && respectDatasetClosures ? labels.restoreDatasetState : labels.reopenStation}
+                          </button>
+                        ) : !datasetClosureApplied ? (
+                          <button className="station-popup__action" type="button" onClick={() => onToggleStationClosure?.(station.id)}>{labels.closeStation}</button>
+                        ) : null}
+                      </div>
+                    </div>
+                  </Popup>
+                </Marker>
+              );
+            })()
           ))}
         </MapContainer>
       </div>
@@ -228,6 +273,9 @@ export default function MapView({ network, route, loading, error, tileUrl, onSta
           </span>
           <span className="network-legend__item">
             <span className="network-legend__works-swatch" aria-hidden="true" />{labels.worksLegend}
+          </span>
+          <span className="network-legend__item">
+            <span className="network-legend__dataset-open" aria-hidden="true" />{labels.datasetClosureIgnored}
           </span>
         </div>
       )}
