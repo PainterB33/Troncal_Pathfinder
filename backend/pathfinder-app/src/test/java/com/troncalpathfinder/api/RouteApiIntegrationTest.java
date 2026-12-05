@@ -2,7 +2,9 @@ package com.troncalpathfinder.api;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import jakarta.servlet.http.Cookie;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -15,7 +17,10 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -24,6 +29,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 @Testcontainers
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@AutoConfigureMockMvc
 class RouteApiIntegrationTest {
     @Container
     private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16");
@@ -33,6 +39,9 @@ class RouteApiIntegrationTest {
 
     @Autowired
     private JdbcClient jdbc;
+
+    @Autowired
+    private MockMvc mockMvc;
 
     @LocalServerPort
     private int port;
@@ -194,6 +203,61 @@ class RouteApiIntegrationTest {
 
         assertEquals(204, delete("/api/favorites/" + favoriteId, ownerCookie).status());
         assertEquals(0, objectMapper.readTree(get("/api/favorites", ownerCookie).body()).size());
+    }
+
+    @Test
+    void mockMvcVerifiesFavoriteSecurityBcryptAndHttpOnlyCookie() throws Exception {
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/favorites"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/favorites")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"originId\":2000,\"destinationId\":7000,\"algorithm\":\"ASTAR\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/api/favorites/1"))
+                .andExpect(status().isUnauthorized());
+
+        String suffix = Long.toString(System.nanoTime());
+        String email = "mock-owner-" + suffix + "@example.com";
+        String password = "mockmvc-password";
+        var registration = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                        "/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + email + "\",\"password\":\"" + password + "\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String setCookie = registration.getResponse().getHeader("Set-Cookie");
+        assertTrue(setCookie.contains("HttpOnly"));
+        assertTrue(setCookie.contains("SameSite=Lax"));
+        String token = setCookie.substring(0, setCookie.indexOf(';')).split("=", 2)[1];
+        Cookie session = new Cookie("PATHFINDER_SESSION", token);
+
+        String passwordHash = jdbc.sql("SELECT password_hash FROM app_user WHERE lower(email) = :email")
+                .param("email", email).query(String.class).single();
+        assertTrue(passwordHash.startsWith("$2"));
+        assertTrue(!passwordHash.equals(password));
+
+        String createdBody = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                        "/api/favorites")
+                        .cookie(session)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"originId\":2000,\"destinationId\":7000,\"algorithm\":\"ASTAR\"}"))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long favoriteId = objectMapper.readTree(createdBody).path("id").asLong();
+
+        var secondRegistration = mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post(
+                        "/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"mock-other-" + suffix
+                                + "@example.com\",\"password\":\"mockmvc-password\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String otherCookie = secondRegistration.getResponse().getHeader("Set-Cookie");
+        String otherToken = otherCookie.substring(0, otherCookie.indexOf(';')).split("=", 2)[1];
+        mockMvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(
+                        "/api/favorites/" + favoriteId)
+                        .cookie(new Cookie("PATHFINDER_SESSION", otherToken)))
+                .andExpect(status().isForbidden());
     }
 
     private String registerAndGetCookie(String email) throws Exception {
