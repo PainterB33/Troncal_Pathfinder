@@ -7,6 +7,7 @@ import type { NetworkEdge, NetworkResponse, NetworkStation, RouteResponse } from
 interface MapViewProps {
   network: NetworkResponse | null;
   route: RouteResponse | null;
+  exploredStationIds: number[];
   closedStationIds: number[];
   manualClosedStationIds: number[];
   onToggleStationClosure?: (stationId: number) => void;
@@ -32,6 +33,7 @@ interface MapViewProps {
     restoreDatasetState: string;
     manualClosure: string;
     datasetClosureIgnored: string;
+    exploredLegend: string;
   };
 }
 
@@ -55,7 +57,7 @@ function contrastText(color: string): string {
   return darkContrast > whiteContrast ? '#19252d' : '#ffffff';
 }
 
-function stationIcon(station: NetworkStation, zoom: number, isClosed: boolean, datasetClosureIgnored: boolean): L.DivIcon {
+function stationIcon(station: NetworkStation, zoom: number, isClosed: boolean, datasetClosureIgnored: boolean, explored: boolean): L.DivIcon {
   const size = zoom <= 10 ? 18 : zoom <= 12 ? 22 : zoom <= 14 ? 26 : 30;
   const color = isHexColor(station.trunk.color) ? station.trunk.color : '#52616b';
   const letter = station.trunk.letter.replace(/[&<>"']/g, '').slice(0, 2) || '?';
@@ -66,6 +68,7 @@ function stationIcon(station: NetworkStation, zoom: number, isClosed: boolean, d
     closed ? 'station-marker--closed' : '',
     underWorks && !closed ? 'station-marker--works' : '',
     datasetClosureIgnored ? 'station-marker--dataset-open' : '',
+    explored ? 'station-marker--explored' : '',
   ]
     .filter(Boolean).join(' ');
 
@@ -120,6 +123,7 @@ function edgeColor(edge: NetworkEdge, trunks: Map<string, string>): string {
 export default function MapView({
   network,
   route,
+  exploredStationIds,
   closedStationIds,
   manualClosedStationIds,
   onToggleStationClosure,
@@ -145,6 +149,7 @@ export default function MapView({
   const routePath = route && (route.status === 'OK' || route.status === 'ALREADY_THERE') ? route.path : [];
   const closedIds = useMemo(() => new Set(closedStationIds), [closedStationIds]);
   const manualClosedIds = useMemo(() => new Set(manualClosedStationIds), [manualClosedStationIds]);
+  const exploredIds = useMemo(() => new Set(exploredStationIds), [exploredStationIds]);
   const resolvedTileUrl = tileUrl || import.meta.env.VITE_TILE_URL || FALLBACK_TILE_URL;
 
   return (
@@ -223,7 +228,7 @@ export default function MapView({
                 <Marker
                   key={station.id}
                   position={[station.lat, station.lon]}
-                  icon={stationIcon(station, zoom, isClosed, datasetClosureIgnored)}
+                  icon={stationIcon(station, zoom, isClosed, datasetClosureIgnored, exploredIds.has(station.id))}
                   title={station.name}
                   alt={`${station.trunk.letter}: ${station.name}`}
                   eventHandlers={{ click: () => onStationSelect?.(station) }}
@@ -276,6 +281,9 @@ export default function MapView({
           </span>
           <span className="network-legend__item">
             <span className="network-legend__dataset-open" aria-hidden="true" />{labels.datasetClosureIgnored}
+          </span>
+          <span className="network-legend__item">
+            <span className="network-legend__explored" aria-hidden="true" />{labels.exploredLegend}
           </span>
         </div>
       )}

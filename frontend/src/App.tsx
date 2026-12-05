@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, ApiError, type NetworkResponse, type RouteRequest, type RouteResponse, type StationSuggestion } from './api/client';
+import { api, ApiError, type CompareResponse, type NetworkResponse, type RouteRequest, type RouteResponse, type StationSuggestion } from './api/client';
+import CompareTable from './components/CompareTable';
 import MapView from './components/MapView';
 import ResultPanel from './components/ResultPanel';
 import StationSearch from './components/StationSearch';
@@ -16,6 +17,9 @@ export default function App() {
   const [activeField, setActiveField] = useState<'origin' | 'destination'>('origin');
   const [algorithm, setAlgorithm] = useState<RouteRequest['algorithm']>('ASTAR');
   const [routeResult, setRouteResult] = useState<RouteResponse | null>(null);
+  const [comparison, setComparison] = useState<CompareResponse | null>(null);
+  const [isPlayingExploration, setIsPlayingExploration] = useState(false);
+  const [explorationCount, setExplorationCount] = useState(0);
   const [routeError, setRouteError] = useState<string | null>(null);
   const [routeLoading, setRouteLoading] = useState(false);
   const [manualClosedStationIds, setManualClosedStationIds] = useState<Set<number>>(() => new Set());
@@ -42,13 +46,33 @@ export default function App() {
 
   useEffect(() => () => routeController.current?.abort(), []);
 
+  useEffect(() => {
+    if (!isPlayingExploration || !routeResult) return;
+    const exploredCount = routeResult.explored.length;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setExplorationCount(exploredCount);
+      setIsPlayingExploration(false);
+      return;
+    }
+    let count = 0;
+    const timer = window.setInterval(() => {
+      count += 1;
+      setExplorationCount(count);
+      if (count >= exploredCount) setIsPlayingExploration(false);
+    }, 260);
+    return () => window.clearInterval(timer);
+  }, [isPlayingExploration, routeResult]);
+
   function clearRoute() {
     routeController.current?.abort();
     routeController.current = null;
     setRouteResult(null);
+    setComparison(null);
     setRouteError(null);
     setRouteLoading(false);
     setHasCalculatedRoute(false);
+    setIsPlayingExploration(false);
+    setExplorationCount(0);
   }
 
   function selectOrigin(station: StationSuggestion | null) {
@@ -69,17 +93,23 @@ export default function App() {
     routeController.current = controller;
     setRouteLoading(true);
     setRouteResult(null);
+    setComparison(null);
+    setIsPlayingExploration(false);
     setRouteError(null);
     setHasCalculatedRoute(true);
 
     try {
-      const result = await api.route({
+      const result = await api.compare({
         originId: origin.id,
         destinationId: destination.id,
-        algorithm,
         closedStationIds: blockedStationIds,
       }, controller.signal);
-      if (!controller.signal.aborted) setRouteResult(result);
+      if (!controller.signal.aborted) {
+        setComparison(result);
+        const selectedResult = result.results.find((item) => item.algorithm === algorithm) ?? result.results[0] ?? null;
+        setRouteResult(selectedResult);
+        setExplorationCount(selectedResult?.explored.length ?? 0);
+      }
     } catch (error) {
       if (controller.signal.aborted) return;
       if (error instanceof ApiError && error.code === 'STATION_NOT_FOUND') setRouteError('routeStationMissing');
@@ -97,6 +127,19 @@ export default function App() {
   function calculateRoute(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void runRouteCalculation(closedStationIds);
+  }
+
+  function selectComparedAlgorithm(result: RouteResponse) {
+    setAlgorithm(result.algorithm as RouteRequest['algorithm']);
+    setRouteResult(result);
+    setExplorationCount(result.explored.length);
+    setIsPlayingExploration(false);
+  }
+
+  function replayExploration() {
+    if (!routeResult || routeResult.explored.length === 0) return;
+    setExplorationCount(0);
+    setIsPlayingExploration(true);
   }
 
   function toggleStationClosure(stationId: number) {
@@ -121,6 +164,10 @@ export default function App() {
   function changeLanguage(next: 'es' | 'en') {
     setLanguage(next);
     void i18n.changeLanguage(next);
+  }
+
+  function algorithmName(value: string) {
+    return t(`algorithm${value === 'BFS' ? 'Bfs' : value === 'DIJKSTRA' ? 'Dijkstra' : 'Astar'}`);
   }
 
   return (
@@ -192,17 +239,34 @@ export default function App() {
               </select>
             </label>
             <button className="compare-button" type="submit" disabled={!origin || !destination || routeLoading}>
-              {routeLoading ? t('calculatingRoute') : t('calculateRoute')}
+              {routeLoading ? t('calculatingRoute') : t('compare')}
             </button>
             {routeError && <p className="route-request-error" role="alert">{t(routeError)}</p>}
           </form>
         </section>
 
+        {comparison && (
+          <>
+            <CompareTable
+              results={comparison.results}
+              selectedAlgorithm={algorithm}
+              language={language}
+              onSelect={selectComparedAlgorithm}
+              labels={{
+                heading: t('comparisonHeading'), algorithm: t('comparisonAlgorithm'), time: t('estimatedTime'),
+                stops: t('stops'), transfers: t('resultTransfers'), explored: t('explored'), compute: t('computeTime'),
+                selected: t('algorithmSelected'), choose: t('algorithmChoose'), algorithmName,
+              }}
+            />
+            {comparison.note === 'BFS_DIFFERS' && <p className="compare-note" role="note">{t('bfsDifference')}</p>}
+          </>
+        )}
+
         {routeResult && (
           <ResultPanel
             result={routeResult}
             language={language}
-            algorithmLabel={t(`algorithm${routeResult.algorithm === 'BFS' ? 'Bfs' : routeResult.algorithm === 'DIJKSTRA' ? 'Dijkstra' : 'Astar'}`)}
+            algorithmLabel={algorithmName(routeResult.algorithm)}
             trunks={[...new Map((network?.stations ?? []).map((station) => [station.trunk.letter, station.trunk])).values()]}
             labels={{
               heading: t('resultHeading'),
@@ -231,6 +295,11 @@ export default function App() {
           <div className="map-heading">
             <h2 id="map-title">{t('mapTitle')}</h2>
             <div className="map-heading__controls">
+              {comparison && (
+                <button className="exploration-button" type="button" onClick={replayExploration} disabled={isPlayingExploration || !routeResult?.explored.length}>
+                  {isPlayingExploration ? t('replayingExploration') : t('replayExploration')}
+                </button>
+              )}
               <label className="dataset-closure-toggle">
                 <input
                   type="checkbox"
@@ -247,6 +316,7 @@ export default function App() {
             <MapView
               network={network}
               route={routeResult}
+              exploredStationIds={routeResult ? (isPlayingExploration ? routeResult.explored.slice(0, explorationCount) : routeResult.explored) : []}
               closedStationIds={closedStationIds}
               manualClosedStationIds={[...manualClosedStationIds]}
               onToggleStationClosure={toggleStationClosure}
@@ -275,6 +345,7 @@ export default function App() {
                 restoreDatasetState: t('restoreDatasetState'),
                 manualClosure: t('manualClosure'),
                 datasetClosureIgnored: t('datasetClosureIgnored'),
+                exploredLegend: t('exploredLegend'),
               }}
             />
           </div>
