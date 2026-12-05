@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, type NetworkResponse } from './api/client';
+import { api, type NetworkResponse, type StationSuggestion } from './api/client';
 import MapView from './components/MapView';
+import StationSearch from './components/StationSearch';
 
 export default function App() {
   const { t, i18n } = useTranslation();
@@ -9,6 +10,9 @@ export default function App() {
   const [network, setNetwork] = useState<NetworkResponse | null>(null);
   const [networkLoading, setNetworkLoading] = useState(true);
   const [networkError, setNetworkError] = useState(false);
+  const [origin, setOrigin] = useState<StationSuggestion | null>(null);
+  const [destination, setDestination] = useState<StationSuggestion | null>(null);
+  const [activeField, setActiveField] = useState<'origin' | 'destination'>('origin');
 
   useEffect(() => {
     let active = true;
@@ -45,14 +49,39 @@ export default function App() {
             <h1 id="intro-title">{t('introTitle')}</h1>
             <p className="intro-description">{t('introBody')}</p>
           </div>
-          <div className="route-form" aria-label={t('compare')}>
-            <label><span className="field-marker origin-marker" aria-hidden="true" />
-              <span className="field-copy"><span className="field-label">{t('origin')}</span><span className="field-value">{t('chooseStation')}</span></span>
-            </label>
-            <span className="field-connector" aria-hidden="true" />
-            <label><span className="field-marker destination-marker" aria-hidden="true" />
-              <span className="field-copy"><span className="field-label">{t('destination')}</span><span className="field-value">{t('chooseStation')}</span></span>
-            </label>
+          <div className="route-form" aria-label={t('routeSearch')}>
+            <div className="route-fields">
+              <StationSearch
+                field="origin"
+                active={activeField === 'origin'}
+                label={t('origin')}
+                selected={origin}
+                placeholder={t('chooseStation')}
+                clearLabel={t('clearStation')}
+                searchingLabel={t('searchingStations')}
+                noResultsLabel={t('noStationMatches')}
+                errorLabel={t('stationSearchError')}
+                onSelect={setOrigin}
+                onFocus={() => setActiveField('origin')}
+              />
+              <span className="field-connector" aria-hidden="true" />
+              <StationSearch
+                field="destination"
+                active={activeField === 'destination'}
+                label={t('destination')}
+                selected={destination}
+                placeholder={t('chooseStation')}
+                clearLabel={t('clearStation')}
+                searchingLabel={t('searchingStations')}
+                noResultsLabel={t('noStationMatches')}
+                errorLabel={t('stationSearchError')}
+                onSelect={setDestination}
+                onFocus={() => setActiveField('destination')}
+              />
+            </div>
+            <p className="map-select-hint" aria-live="polite">
+              {t('mapChooseHint', { field: t(activeField) })}
+            </p>
             <button className="compare-button" type="button" disabled>{t('compare')}</button>
           </div>
         </section>
@@ -64,6 +93,11 @@ export default function App() {
               network={network}
               loading={networkLoading}
               error={networkError}
+              onStationSelect={(station) => {
+                const choice = { id: station.id, name: station.name };
+                if (activeField === 'origin') setOrigin(choice);
+                else setDestination(choice);
+              }}
               labels={{
                 mapLabel: t('mapLabel'),
                 loading: t('mapLoading'),

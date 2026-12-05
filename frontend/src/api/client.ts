@@ -58,7 +58,7 @@ export const api = {
   health: () => request<{ status: string }>('/api/health'),
   meta: () => request<MetaResponse>('/api/meta'),
   network: () => request<NetworkResponse>('/api/network'),
-  stations: (query: string) => request<StationSuggestion[]>(`/api/stations?q=${encodeURIComponent(query)}`),
+  stations: (query: string, signal?: AbortSignal) => request<StationSuggestion[]>(`/api/stations?q=${encodeURIComponent(query)}`, { signal }),
   route: (body: RouteRequest) => request<RouteResponse>('/api/routes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   compare: (body: Omit<RouteRequest, 'algorithm'>) => request<CompareResponse>('/api/routes/compare', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }),
   me: () => request<Account>('/api/auth/me'),
