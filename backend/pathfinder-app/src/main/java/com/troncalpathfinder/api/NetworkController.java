@@ -1,6 +1,5 @@
 package com.troncalpathfinder.api;
 
-import com.troncalpathfinder.graphload.NetworkGraphProvider;
 import java.text.Normalizer;
 import java.util.List;
 import java.util.Locale;
@@ -20,17 +19,14 @@ public final class NetworkController {
             "Datos: TRANSMILENIO S.A., portal de datos abiertos (CC BY-SA 4.0). Modificados: red derivada, tiempos estimados.";
 
     private final JdbcClient jdbc;
-    private final NetworkGraphProvider graphProvider;
     private final double rideSpeedKmh;
     private final int dwellSeconds;
 
     public NetworkController(
             JdbcClient jdbc,
-            NetworkGraphProvider graphProvider,
             @Value("${pathfinder.graph.ride-speed-kmh:25}") double rideSpeedKmh,
             @Value("${pathfinder.graph.dwell-seconds:30}") int dwellSeconds) {
         this.jdbc = jdbc;
-        this.graphProvider = graphProvider;
         this.rideSpeedKmh = rideSpeedKmh;
         this.dwellSeconds = dwellSeconds;
     }

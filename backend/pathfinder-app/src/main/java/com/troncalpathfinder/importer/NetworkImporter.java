@@ -387,7 +387,6 @@ public final class NetworkImporter {
                 chainStartPart = selected.sourceIndex();
             } else {
                 joined.addAll(chain);
-                boolean sharedEndpoint = distance(chain.getLast(), oriented.getFirst()) <= 1e-6;
                 int bridgeIndex = chain.size() - 1;
                 shiftedBridges.addAll(bridgeSegments);
                 if (best.gapMeters() > BRIDGED_GAP_THRESHOLD_METERS) {

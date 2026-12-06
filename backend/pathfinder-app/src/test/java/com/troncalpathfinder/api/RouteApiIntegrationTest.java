@@ -23,7 +23,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -32,7 +32,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @AutoConfigureMockMvc
 class RouteApiIntegrationTest {
     @Container
-    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16");
+    private static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16");
 
     @Autowired
     private ObjectMapper objectMapper;
@@ -63,8 +63,8 @@ class RouteApiIntegrationTest {
                 """);
         assertEquals(200, route.status());
         JsonNode routeJson = objectMapper.readTree(route.body());
-        assertEquals("ASTAR", routeJson.path("algorithm").asText());
-        assertEquals("OK", routeJson.path("status").asText());
+        assertEquals("ASTAR", routeJson.path("algorithm").stringValue());
+        assertEquals("OK", routeJson.path("status").stringValue());
         assertTrue(routeJson.path("stops").asInt() > 0);
         assertEquals(routeJson.path("path").size() - 1, routeJson.path("stops").asInt()
                 + routeJson.path("transfers").asInt());
@@ -73,12 +73,12 @@ class RouteApiIntegrationTest {
                 {"originId":2000,"destinationId":2000,"algorithm":"BFS"}
                 """);
         assertEquals(200, alreadyThere.status());
-        assertEquals("ALREADY_THERE", objectMapper.readTree(alreadyThere.body()).path("status").asText());
+        assertEquals("ALREADY_THERE", objectMapper.readTree(alreadyThere.body()).path("status").stringValue());
 
         HttpResult closedEndpoint = post("/api/routes", """
                 {"originId":2000,"destinationId":7000,"algorithm":"DIJKSTRA","closedStationIds":[2000]}
                 """);
-        assertEquals("ENDPOINT_CLOSED", objectMapper.readTree(closedEndpoint.body()).path("status").asText());
+        assertEquals("ENDPOINT_CLOSED", objectMapper.readTree(closedEndpoint.body()).path("status").stringValue());
 
         HttpResult compare = post("/api/routes/compare", """
                 {"originId":2000,"destinationId":7000}
@@ -88,19 +88,19 @@ class RouteApiIntegrationTest {
         assertEquals(3, comparison.path("results").size());
         assertEquals(comparison.path("results").get(1).path("totalSeconds").asInt(),
                 comparison.path("results").get(2).path("totalSeconds").asInt());
-        assertTrue(comparison.path("note").asText().matches("BFS_DIFFERS|SAME_COST|NOT_APPLICABLE"));
+        assertTrue(comparison.path("note").stringValue().matches("BFS_DIFFERS|SAME_COST|NOT_APPLICABLE"));
 
         HttpResult missing = post("/api/routes", """
                 {"originId":999999,"destinationId":7000,"algorithm":"BFS"}
                 """);
         assertEquals(404, missing.status());
-        assertEquals("STATION_NOT_FOUND", objectMapper.readTree(missing.body()).path("code").asText());
+        assertEquals("STATION_NOT_FOUND", objectMapper.readTree(missing.body()).path("code").stringValue());
 
         HttpResult invalid = post("/api/routes", """
                 {"originId":2000,"destinationId":7000,"algorithm":"BFS","transferPenaltySeconds":1801}
                 """);
         assertEquals(400, invalid.status());
-        assertEquals("INVALID_REQUEST", objectMapper.readTree(invalid.body()).path("code").asText());
+        assertEquals("INVALID_REQUEST", objectMapper.readTree(invalid.body()).path("code").stringValue());
         assertTrue(invalid.contentType().startsWith("application/problem+json"));
     }
 
@@ -136,7 +136,7 @@ class RouteApiIntegrationTest {
                 {"email":"%s","password":"%s"}
                 """.formatted(email.toUpperCase(java.util.Locale.ROOT), password));
         assertEquals(409, duplicate.status());
-        assertEquals("EMAIL_TAKEN", objectMapper.readTree(duplicate.body()).path("code").asText());
+        assertEquals("EMAIL_TAKEN", objectMapper.readTree(duplicate.body()).path("code").stringValue());
 
         HttpResult login = post("/api/auth/login", """
                 {"email":"%s","password":"%s"}
@@ -150,7 +150,7 @@ class RouteApiIntegrationTest {
                 {"email":"%s","password":"wrong-password"}
                 """.formatted(email));
         assertEquals(401, badLogin.status());
-        assertEquals("INVALID_CREDENTIALS", objectMapper.readTree(badLogin.body()).path("code").asText());
+        assertEquals("INVALID_CREDENTIALS", objectMapper.readTree(badLogin.body()).path("code").stringValue());
 
         HttpResult loggedOut = post("/api/auth/logout", "{}");
         assertEquals(200, loggedOut.status());
@@ -183,8 +183,8 @@ class RouteApiIntegrationTest {
         long favoriteId = favorite.path("id").asLong();
         assertEquals(2000, favorite.path("origin").path("id").asInt());
         assertEquals(7000, favorite.path("destination").path("id").asInt());
-        assertEquals("ASTAR", favorite.path("algorithm").asText());
-        assertTrue(favorite.path("origin").path("name").asText().length() > 0);
+        assertEquals("ASTAR", favorite.path("algorithm").stringValue());
+        assertTrue(favorite.path("origin").path("name").stringValue().length() > 0);
 
         HttpResult duplicate = post("/api/favorites", """
                 {"originId":2000,"destinationId":7000,"algorithm":"ASTAR"}
@@ -195,11 +195,11 @@ class RouteApiIntegrationTest {
 
         HttpResult forbidden = delete("/api/favorites/" + favoriteId, otherCookie);
         assertEquals(403, forbidden.status());
-        assertEquals("FAVORITE_FORBIDDEN", objectMapper.readTree(forbidden.body()).path("code").asText());
+        assertEquals("FAVORITE_FORBIDDEN", objectMapper.readTree(forbidden.body()).path("code").stringValue());
 
         HttpResult missing = delete("/api/favorites/999999", ownerCookie);
         assertEquals(404, missing.status());
-        assertEquals("FAVORITE_NOT_FOUND", objectMapper.readTree(missing.body()).path("code").asText());
+        assertEquals("FAVORITE_NOT_FOUND", objectMapper.readTree(missing.body()).path("code").stringValue());
 
         assertEquals(204, delete("/api/favorites/" + favoriteId, ownerCookie).status());
         assertEquals(0, objectMapper.readTree(get("/api/favorites", ownerCookie).body()).size());
