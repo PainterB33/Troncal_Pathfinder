@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { api, ApiError, type CompareResponse, type NetworkResponse, type RouteRequest, type RouteResponse, type StationSuggestion } from './api/client';
+import AccountPanel from './components/AccountPanel';
 import CompareTable from './components/CompareTable';
 import MapView from './components/MapView';
 import ResultPanel from './components/ResultPanel';
@@ -8,7 +9,7 @@ import StationSearch from './components/StationSearch';
 
 export default function App() {
   const { t, i18n } = useTranslation();
-  const [language, setLanguage] = useState(i18n.language.startsWith('en') ? 'en' : 'es');
+  const [language, setLanguage] = useState<'es' | 'en'>(i18n.language.startsWith('en') ? 'en' : 'es');
   const [network, setNetwork] = useState<NetworkResponse | null>(null);
   const [networkLoading, setNetworkLoading] = useState(true);
   const [networkError, setNetworkError] = useState(false);
@@ -170,6 +171,18 @@ export default function App() {
     return t(`algorithm${value === 'BFS' ? 'Bfs' : value === 'DIJKSTRA' ? 'Dijkstra' : 'Astar'}`);
   }
 
+  function loadFavorite(favorite: { origin: { id: number; name: string }; destination: { id: number; name: string }; algorithm: string }) {
+    setOrigin(favorite.origin);
+    setDestination(favorite.destination);
+    setAlgorithm(favorite.algorithm as RouteRequest['algorithm']);
+    setActiveField('origin');
+    clearRoute();
+    window.requestAnimationFrame(() => {
+      document.getElementById('route-form')?.scrollIntoView({ block: 'center' });
+      document.querySelector<HTMLButtonElement>('#route-form .compare-button')?.focus({ preventScroll: true });
+    });
+  }
+
   return (
     <div className="app-shell">
       <header className="topbar">
@@ -191,7 +204,7 @@ export default function App() {
             <h1 id="intro-title">{t('introTitle')}</h1>
             <p className="intro-description">{t('introBody')}</p>
           </div>
-          <form className="route-form" aria-label={t('routeSearch')} onSubmit={calculateRoute} aria-busy={routeLoading}>
+          <form id="route-form" className="route-form" aria-label={t('routeSearch')} onSubmit={calculateRoute} aria-busy={routeLoading}>
             <div className="route-fields">
               <StationSearch
                 field="origin"
@@ -290,6 +303,15 @@ export default function App() {
             }}
           />
         )}
+
+        <AccountPanel
+          language={language}
+          origin={origin}
+          destination={destination}
+          algorithm={algorithm}
+          canSaveRoute={Boolean(origin && destination && routeResult && (routeResult.status === 'OK' || routeResult.status === 'ALREADY_THERE'))}
+          onLoadFavorite={loadFavorite}
+        />
 
         <section className="map-panel" aria-labelledby="map-title">
           <div className="map-heading">
