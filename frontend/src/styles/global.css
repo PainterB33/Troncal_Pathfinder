@@ -26,6 +26,10 @@ button, a { font: inherit; }
 button:focus-visible, a:focus-visible { outline: 3px solid #075985; outline-offset: 3px; }
 .app-shell { width: min(calc(100% - 3rem), var(--content-width)); margin: 0 auto; }
 .topbar { min-height: 5rem; display: flex; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--color-rule); }
+.server-sleeping { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; min-width: 0; max-width: 100%; margin: 0.75rem 0 0; padding: 0.6rem 0.75rem; border-left: 4px solid var(--color-signal); background: #f5c84b; color: #19252d; font-size: 0.88rem; }
+.server-sleeping > span { min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
+.server-sleeping button { flex: 0 0 auto; min-height: 2rem; padding: 0.25rem 0.5rem; border: 1px solid #19252d; background: transparent; color: #19252d; font-weight: 600; cursor: pointer; }
+.server-sleeping button:disabled { opacity: 0.65; cursor: wait; }
 .wordmark { display: inline-flex; align-items: center; gap: 0.7rem; color: var(--color-ink); text-decoration: none; font-family: var(--font-display); font-size: 1.45rem; font-weight: 700; letter-spacing: 0.015em; }
 .wordmark-mark { display: flex; gap: 0.15rem; }
 .wordmark-mark i { width: 1.5rem; height: 1.5rem; display: grid; place-items: center; color: white; background: var(--color-route-red); border-radius: 50%; font-size: 0.85rem; font-style: normal; line-height: 1; }
@@ -193,9 +197,20 @@ h2 { font-size: 1.7rem; }
 @media (max-width: 680px) {
   .app-shell { width: min(calc(100% - 2rem), var(--content-width)); }
   .topbar { min-height: 4.25rem; }
+  .server-sleeping { align-items: flex-start; flex-direction: column; }
   .map-heading { display: grid; gap: 0.6rem; }
-  .map-heading__controls { justify-content: space-between; flex-wrap: wrap; gap: 0.45rem 0.8rem; }
-  .intro { grid-template-columns: 1fr; gap: 1.75rem; padding: 2.6rem 0 2rem; }
+  .map-heading__controls { display: grid; grid-template-columns: minmax(0, 1fr); justify-content: initial; gap: 0.55rem; min-width: 0; }
+  .dataset-closure-toggle { min-width: 0; align-items: flex-start; }
+  .dataset-closure-toggle > span { min-width: 0; overflow-wrap: anywhere; }
+  .map-coordinate { display: none; }
+  .site-footer p { min-width: 0; overflow-wrap: anywhere; }
+  #root, main, .intro, .intro-copy, .route-form, .account-panel, .map-panel { width: 100%; min-width: 0; max-width: 100%; }
+  .app-shell { min-width: 0; max-width: 100%; }
+  .intro { grid-template-columns: minmax(0, 1fr); gap: 1.75rem; padding: 2.6rem 0 2rem; }
+  .account-panel__muted { width: 100%; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+  .server-sleeping { width: 100%; max-width: 100%; }
+  .server-sleeping > span { white-space: normal; overflow-wrap: anywhere; }
+  .map-status { right: 1rem; left: 1rem; width: auto; max-width: none; transform: none; }
   h1 { font-size: clamp(2.8rem, 13vw, 4rem); }
   .intro-description { margin-top: 0.8rem; font-size: 1rem; }
   .route-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 0.85rem; }

@@ -13,6 +13,7 @@ export default function App() {
   const [network, setNetwork] = useState<NetworkResponse | null>(null);
   const [networkLoading, setNetworkLoading] = useState(true);
   const [networkError, setNetworkError] = useState(false);
+  const [serverSleeping, setServerSleeping] = useState(false);
   const [origin, setOrigin] = useState<StationSuggestion | null>(null);
   const [destination, setDestination] = useState<StationSuggestion | null>(null);
   const [activeField, setActiveField] = useState<'origin' | 'destination'>('origin');
@@ -39,11 +40,26 @@ export default function App() {
   useEffect(() => {
     let active = true;
     api.network()
-      .then((response) => { if (active) setNetwork(response); })
-      .catch(() => { if (active) setNetworkError(true); })
+      .then((response) => { if (active) { setNetwork(response); setServerSleeping(false); } })
+      .catch(() => { if (active) { setNetworkError(true); setServerSleeping(true); } })
       .finally(() => { if (active) setNetworkLoading(false); });
     return () => { active = false; };
   }, []);
+
+  function retryNetwork() {
+    setNetworkLoading(true);
+    api.network()
+      .then((response) => {
+        setNetwork(response);
+        setNetworkError(false);
+        setServerSleeping(false);
+      })
+      .catch(() => {
+        setNetworkError(true);
+        setServerSleeping(true);
+      })
+      .finally(() => setNetworkLoading(false));
+  }
 
   useEffect(() => () => routeController.current?.abort(), []);
 
@@ -107,12 +123,14 @@ export default function App() {
       }, controller.signal);
       if (!controller.signal.aborted) {
         setComparison(result);
+        setServerSleeping(false);
         const selectedResult = result.results.find((item) => item.algorithm === algorithm) ?? result.results[0] ?? null;
         setRouteResult(selectedResult);
         setExplorationCount(selectedResult?.explored.length ?? 0);
       }
     } catch (error) {
       if (controller.signal.aborted) return;
+      if (!(error instanceof ApiError) || error.status >= 500) setServerSleeping(true);
       if (error instanceof ApiError && error.code === 'STATION_NOT_FOUND') setRouteError('routeStationMissing');
       else if (error instanceof ApiError && error.code === 'INVALID_REQUEST') setRouteError('routeValidationError');
       else if (error instanceof ApiError) setRouteError(error.status >= 500 ? 'routeServerError' : 'routeValidationError');
@@ -196,6 +214,13 @@ export default function App() {
           <button type="button" aria-pressed={language === 'en'} onClick={() => changeLanguage('en')}>EN</button>
         </div>
       </header>
+
+      {serverSleeping && (
+        <aside className="server-sleeping" role="status" aria-live="polite">
+          <span>{t('serverSleeping')}</span>
+          <button type="button" onClick={retryNetwork} disabled={networkLoading}>{t(networkLoading ? 'checkingServer' : 'retryServer')}</button>
+        </aside>
+      )}
 
       <main id="inicio">
         <section className="intro" aria-labelledby="intro-title">
