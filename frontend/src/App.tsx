@@ -260,7 +260,7 @@ export default function App() {
               />
             </div>
             <p className="map-select-hint" aria-live="polite">
-              {t('mapChooseHint', { field: t(activeField) })}
+              {origin && destination ? t('mapClosureHint') : t('mapChooseHint', { field: t(activeField) })}
             </p>
             <label className="route-algorithm">
               <span>{t('algorithm')}</span>
@@ -371,6 +371,7 @@ export default function App() {
               loading={networkLoading}
               error={networkError}
               onStationSelect={(station) => {
+                if (origin && destination) return;
                 const choice = { id: station.id, name: station.name };
                 if (activeField === 'origin') selectOrigin(choice);
                 else selectDestination(choice);
