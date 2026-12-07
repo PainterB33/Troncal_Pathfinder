@@ -1,49 +1,43 @@
-# ADR-0003: Data import and source geometry
+# ADR-0003: Data sources, import, curated links, and licensing
 
 **Status:** Accepted
 
 ## Context
 
-The network is derived from the TransMilenio open-data station CSV and trazado
-GeoJSON. MultiLineString parts may be unordered, may contain gaps, and may
-include alternative geometries joining the same endpoints. Station links
-between different trazados are curated separately because proximity alone
-cannot establish a transfer or continuation.
+The network is derived from a station CSV and trace GeoJSON published by
+TRANSMILENIO S.A. Trace geometries can contain unordered parts, small gaps, and
+alternative paths. The source files do not define all passenger connections;
+the individual dataset pages do not state a license, while the open-data portal
+provides a CC BY-SA 4.0 notice.
 
 ## Decision
 
-Preserve the downloaded source files and record their provenance, hashes,
-license notice, and transformations. Project station and geometry coordinates
-to local meters, order stations by their projection along the stitched
-geometry, and derive ride distances from the resulting arc lengths.
+Keep the downloaded source files in `data/raw/` and record their dates, hashes,
+source, license notice, ambiguity, and transformations in provenance files.
+The importer stitches and orders trace geometry, projects stations onto their
+trace, and derives `RIDE` distances from along-trace distance. It handles
+matching geometry alternatives deterministically, avoids projecting onto
+bridged gaps, and rejects rides that cross a bridged gap over 100 m. Exclude
+traces `TZ022` and `TZ022A` and features marked as traces without stations.
+Read reviewed inter-trace links from the versioned `data/network_links.csv`;
+do not infer connections by distance alone. Import idempotently, recording a
+dataset version by source-content hash. Apply the portal's CC BY-SA 4.0 notice
+conservatively to derived data and clearly describe modifications and the
+license ambiguity.
 
-For geometry alternatives whose two endpoints match within 5 m, retain the
-shortest path and log each discarded part and its length difference. Keep
-bridging genuine gaps between non-alternative parts for geometric ordering,
-but never project a station onto a bridged segment. If a ride between
-consecutive stations crosses a bridged gap of at most 100 m, use the haversine
-distance between the stations and log a warning. A ride crossing a larger
-bridged gap fails import.
-Curated cross-trace links are reviewed and stored separately in
-`data/network_links.csv`.
+## Alternatives discarded
 
-Transfers normally connect different troncales. A client-confirmed pedestrian
-transfer between distinct trazados remains a `TRANSFER` even if both source
-records share a troncal letter; the reviewed Portal Tunal (8002)–Santa Lucía
-(9004) link is this explicit case. Links are never inferred from proximity
-alone.
-
-## Alternatives considered
-
-- Concatenate every MultiLineString part: rejected because alternatives become
-  false detours and gaps can create invented station-to-station distances.
-- Infer cross-trace links from distance alone: rejected because nearby
-  stations do not necessarily represent transfers or continuations.
+- Concatenate every GeoJSON part in file order: rejected because parts can be
+  unordered and alternatives can create false detours.
+- Guess links using a proximity threshold: rejected because nearby stations do
+  not necessarily form a transfer.
+- Rely on a live network source at startup: rejected because the checked-in
+  snapshots make imports reproducible and do not require network access.
 
 ## Consequences
 
-The shorter of equivalent geometry alternatives is deterministic and
-reproducible. Small source gaps may be represented as short RIDE continuations
-using station-to-station haversine distance; larger gaps remain explicit
-import failures. Data attribution and modification details are recorded in
-`data/LICENSE-DATA.md` and `data/PROVENANCE.md`.
+Imports are reproducible and can fail early on geometry or connectivity
+problems. New data requires updating the source snapshots, provenance, curated
+links, and measured results. Source attribution and the license caveat remain
+visible in [`data/LICENSE-DATA.md`](../../data/LICENSE-DATA.md) and
+[`data/PROVENANCE.md`](../../data/PROVENANCE.md).

@@ -62,7 +62,7 @@ flowchart LR
   API --> Core[pathfinder-core: grafo + BFS / Dijkstra / A*]
 ```
 
-La API carga la red desde PostgreSQL y construye el grafo en memoria; los algoritmos no consultan la base de datos. Consulta [`ARCHITECTURE.md`](ARCHITECTURE.md) para el detalle de componentes y decisiones (se añadirá en T5.2).
+La API carga la red desde PostgreSQL y construye el grafo en memoria; los algoritmos no consultan la base de datos. Consulta [`ARCHITECTURE.md`](ARCHITECTURE.md) para el detalle de componentes y decisiones.
 
 ## Datos y atribución
 
@@ -156,7 +156,7 @@ flowchart LR
   API --> Core[pathfinder-core: graph + BFS / Dijkstra / A*]
 ```
 
-The API loads the network from PostgreSQL and builds the graph in memory; the algorithms do not query the database. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for component details and decisions (to be added in T5.2).
+The API loads the network from PostgreSQL and builds the graph in memory; the algorithms do not query the database. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for component details and decisions.
 
 ## Data and attribution
 
