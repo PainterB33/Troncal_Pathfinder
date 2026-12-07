@@ -7,6 +7,8 @@ import type { NetworkEdge, NetworkResponse, NetworkStation, RouteResponse } from
 interface MapViewProps {
   network: NetworkResponse | null;
   route: RouteResponse | null;
+  originStationId: number | null;
+  destinationStationId: number | null;
   exploredStationIds: number[];
   closedStationIds: number[];
   manualClosedStationIds: number[];
@@ -34,6 +36,9 @@ interface MapViewProps {
     manualClosure: string;
     datasetClosureIgnored: string;
     exploredLegend: string;
+    originLegend: string;
+    destinationLegend: string;
+    selectedRouteLegend: string;
   };
 }
 
@@ -57,8 +62,17 @@ function contrastText(color: string): string {
   return darkContrast > whiteContrast ? '#19252d' : '#ffffff';
 }
 
-function stationIcon(station: NetworkStation, zoom: number, isClosed: boolean, datasetClosureIgnored: boolean, explored: boolean): L.DivIcon {
-  const size = zoom <= 10 ? 18 : zoom <= 12 ? 22 : zoom <= 14 ? 26 : 30;
+function stationIcon(
+  station: NetworkStation,
+  zoom: number,
+  isClosed: boolean,
+  datasetClosureIgnored: boolean,
+  explored: boolean,
+  endpoint: 'origin' | 'destination' | null,
+): L.DivIcon {
+  const showBadge = zoom >= 14;
+  const baseSize = zoom <= 13 ? 8 : zoom <= 15 ? 24 : 30;
+  const size = endpoint ? Math.max(baseSize, 18) : baseSize;
   const color = isHexColor(station.trunk.color) ? station.trunk.color : '#52616b';
   const letter = station.trunk.letter.replace(/[&<>"']/g, '').slice(0, 2) || '?';
   const closed = isClosed;
@@ -69,12 +83,13 @@ function stationIcon(station: NetworkStation, zoom: number, isClosed: boolean, d
     underWorks && !closed ? 'station-marker--works' : '',
     datasetClosureIgnored ? 'station-marker--dataset-open' : '',
     explored ? 'station-marker--explored' : '',
+    endpoint ? `station-marker--${endpoint}` : '',
   ]
     .filter(Boolean).join(' ');
 
   return L.divIcon({
     className: 'station-marker-icon',
-    html: `<span class="${classNames}" style="--trunk-color:${color};--trunk-ink:${contrastText(color)};--marker-size:${size}px"><span>${letter}</span></span>`,
+    html: `<span class="${classNames}${showBadge ? ' station-marker--labeled' : ' station-marker--dot'}" style="--trunk-color:${color};--trunk-ink:${contrastText(color)};--marker-size:${size}px"><span>${showBadge ? letter : ''}</span></span>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     popupAnchor: [0, -size / 2],
@@ -87,7 +102,7 @@ function NetworkBounds({ stations }: { stations: NetworkStation[] }) {
   useEffect(() => {
     if (stations.length === 0) return;
     const bounds: LatLngBoundsExpression = stations.map((station) => [station.lat, station.lon]);
-    map.fitBounds(bounds, { padding: [28, 28], maxZoom: 13 });
+    map.fitBounds(bounds, { padding: [28, 28], maxZoom: 12 });
   }, [map, stations]);
 
   return null;
@@ -123,6 +138,8 @@ function edgeColor(edge: NetworkEdge, trunks: Map<string, string>): string {
 export default function MapView({
   network,
   route,
+  originStationId,
+  destinationStationId,
   exploredStationIds,
   closedStationIds,
   manualClosedStationIds,
@@ -147,6 +164,8 @@ export default function MapView({
     return [...unique.values()].sort((a, b) => a.letter.localeCompare(b.letter, 'es'));
   }, [stations]);
   const routePath = route && (route.status === 'OK' || route.status === 'ALREADY_THERE') ? route.path : [];
+  const originId = routePath[0]?.stationId ?? originStationId;
+  const destinationId = routePath[routePath.length - 1]?.stationId ?? destinationStationId;
   const closedIds = useMemo(() => new Set(closedStationIds), [closedStationIds]);
   const manualClosedIds = useMemo(() => new Set(manualClosedStationIds), [manualClosedStationIds]);
   const exploredIds = useMemo(() => new Set(exploredStationIds), [exploredStationIds]);
@@ -194,7 +213,7 @@ export default function MapView({
               const next = routePath[index + 1];
               const transfer = step.legToNext === 'TRANSFER';
               const routeColor = transfer
-                ? '#f5c84b'
+                ? '#19252d'
                 : step.trunkLetter && isHexColor(trunkColors.get(step.trunkLetter) ?? '')
                   ? trunkColors.get(step.trunkLetter)!
                   : '#52616b';
@@ -202,13 +221,17 @@ export default function MapView({
                 <Fragment key={`${step.stationId}-${next.stationId}`}>
                   <Polyline
                     positions={[[step.lat, step.lon], [next.lat, next.lon]]}
-                    pathOptions={{ color: transfer ? '#19252d' : '#f8fafb', weight: transfer ? 10 : 12, opacity: 0.95, lineCap: 'round' }}
+                    pathOptions={{ color: '#19252d', weight: 14, opacity: 0.9, lineCap: 'round' }}
+                  />
+                  <Polyline
+                    positions={[[step.lat, step.lon], [next.lat, next.lon]]}
+                    pathOptions={{ color: '#f5c84b', weight: 10, opacity: 1, lineCap: 'round' }}
                   />
                   <Polyline
                     positions={[[step.lat, step.lon], [next.lat, next.lon]]}
                     pathOptions={{
                       color: routeColor,
-                      weight: transfer ? 5 : 7,
+                      weight: transfer ? 3 : 4,
                       opacity: 1,
                       dashArray: transfer ? '5 7' : undefined,
                       lineCap: 'round',
@@ -228,7 +251,14 @@ export default function MapView({
                 <Marker
                   key={station.id}
                   position={[station.lat, station.lon]}
-                  icon={stationIcon(station, zoom, isClosed, datasetClosureIgnored, exploredIds.has(station.id))}
+                  icon={stationIcon(
+                    station,
+                    zoom,
+                    isClosed,
+                    datasetClosureIgnored,
+                    exploredIds.has(station.id),
+                    station.id === originId ? 'origin' : station.id === destinationId ? 'destination' : null,
+                  )}
                   title={station.name}
                   alt={`${station.trunk.letter}: ${station.name}`}
                   eventHandlers={{ click: () => onStationSelect?.(station) }}
@@ -285,6 +315,17 @@ export default function MapView({
           <span className="network-legend__item">
             <span className="network-legend__explored" aria-hidden="true" />{labels.exploredLegend}
           </span>
+          <span className="network-legend__item">
+            <span className="network-legend__origin" aria-hidden="true" />{labels.originLegend}
+          </span>
+          <span className="network-legend__item">
+            <span className="network-legend__destination" aria-hidden="true" />{labels.destinationLegend}
+          </span>
+          {routePath.length > 1 && (
+            <span className="network-legend__item">
+              <span className="network-legend__selected-route" aria-hidden="true" />{labels.selectedRouteLegend}
+            </span>
+          )}
         </div>
       )}
     </div>

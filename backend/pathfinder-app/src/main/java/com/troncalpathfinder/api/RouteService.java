@@ -11,6 +11,7 @@ import com.troncalpathfinder.core.SearchStatus;
 import com.troncalpathfinder.graphload.HaversineHeuristic;
 import com.troncalpathfinder.graphload.NetworkGraphProvider;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashMap;
 import java.util.List;
@@ -23,6 +24,7 @@ import org.springframework.stereotype.Service;
 public final class RouteService {
     private static final System.Logger LOGGER = System.getLogger(RouteService.class.getName());
     private static final int DEFAULT_TRANSFER_PENALTY_SECONDS = 300;
+    private static final int COMPUTE_SAMPLES = 5;
 
     private final JdbcClient jdbc;
     private final NetworkGraphProvider graphProvider;
@@ -49,7 +51,7 @@ public final class RouteService {
         } catch (IllegalArgumentException | NullPointerException exception) {
             throw new InvalidRequestException("algorithm must be BFS, DIJKSTRA, or ASTAR");
         }
-        SearchResult result = search(graph, query, algorithm);
+        SearchResult result = medianSearch(() -> search(graph, query, algorithm));
         return toResponse(graph, result, algorithm.name());
     }
 
@@ -58,10 +60,12 @@ public final class RouteService {
         Graph graph = graphProvider.getGraph();
         Query query = validateAndBuild(request.originId(), request.destinationId(),
                 request.closedStationIds(), request.transferPenaltySeconds(), graph);
-        SearchResult bfsResult = bfs.search(graph, query.originIndex(), query.destinationIndex(), query.options());
-        SearchResult dijkstraResult = dijkstra.search(graph, query.originIndex(), query.destinationIndex(), query.options());
-        SearchResult aStarResult = aStar.search(graph, query.originIndex(), query.destinationIndex(), query.options(),
-                new HaversineHeuristic(graph, rideSpeedKmh));
+        SearchResult bfsResult = medianSearch(
+                () -> bfs.search(graph, query.originIndex(), query.destinationIndex(), query.options()));
+        SearchResult dijkstraResult = medianSearch(
+                () -> dijkstra.search(graph, query.originIndex(), query.destinationIndex(), query.options()));
+        SearchResult aStarResult = medianSearch(() -> aStar.search(graph, query.originIndex(), query.destinationIndex(), query.options(),
+                new HaversineHeuristic(graph, rideSpeedKmh)));
 
         if (dijkstraResult.found() != aStarResult.found()
                 || (dijkstraResult.found() && dijkstraResult.totalSeconds() != aStarResult.totalSeconds())) {
@@ -90,6 +94,18 @@ public final class RouteService {
             case ASTAR -> aStar.search(graph, query.originIndex(), query.destinationIndex(), query.options(),
                     new HaversineHeuristic(graph, rideSpeedKmh));
         };
+    }
+
+    private SearchResult medianSearch(SearchOperation operation) {
+        SearchResult representative = null;
+        long[] samples = new long[COMPUTE_SAMPLES];
+        for (int i = 0; i < COMPUTE_SAMPLES; i++) {
+            representative = operation.run();
+            samples[i] = representative.computeNanos();
+        }
+        Arrays.sort(samples);
+        return new SearchResult(representative.status(), representative.path(), representative.totalSeconds(),
+                representative.expanded(), samples[COMPUTE_SAMPLES / 2]);
     }
 
     private Query validateAndBuild(Integer originId, Integer destinationId, List<Integer> closedStationIds,
@@ -197,6 +213,7 @@ public final class RouteService {
     }
 
     private enum Algorithm { BFS, DIJKSTRA, ASTAR }
+    @FunctionalInterface private interface SearchOperation { SearchResult run(); }
     private record Query(int originIndex, int destinationIndex, SearchOptions options) { }
     private record StationDetails(int id, String name, double lat, double lon) { }
     private record EdgeDetails(EdgeKind kind, String trunkLetter) { }

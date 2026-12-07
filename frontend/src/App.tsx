@@ -21,6 +21,7 @@ export default function App() {
   const [routeResult, setRouteResult] = useState<RouteResponse | null>(null);
   const [comparison, setComparison] = useState<CompareResponse | null>(null);
   const [isPlayingExploration, setIsPlayingExploration] = useState(false);
+  const [showExploredStations, setShowExploredStations] = useState(true);
   const [explorationCount, setExplorationCount] = useState(0);
   const [routeError, setRouteError] = useState<string | null>(null);
   const [routeLoading, setRouteLoading] = useState(false);
@@ -89,6 +90,7 @@ export default function App() {
     setRouteLoading(false);
     setHasCalculatedRoute(false);
     setIsPlayingExploration(false);
+    setShowExploredStations(true);
     setExplorationCount(0);
   }
 
@@ -112,6 +114,7 @@ export default function App() {
     setRouteResult(null);
     setComparison(null);
     setIsPlayingExploration(false);
+    setShowExploredStations(true);
     setRouteError(null);
     setHasCalculatedRoute(true);
 
@@ -126,6 +129,7 @@ export default function App() {
         setServerSleeping(false);
         const selectedResult = result.results.find((item) => item.algorithm === algorithm) ?? result.results[0] ?? null;
         setRouteResult(selectedResult);
+        setShowExploredStations(true);
         setExplorationCount(selectedResult?.explored.length ?? 0);
       }
     } catch (error) {
@@ -153,12 +157,20 @@ export default function App() {
     setRouteResult(result);
     setExplorationCount(result.explored.length);
     setIsPlayingExploration(false);
+    setShowExploredStations(true);
   }
 
   function replayExploration() {
     if (!routeResult || routeResult.explored.length === 0) return;
+    setShowExploredStations(true);
     setExplorationCount(0);
     setIsPlayingExploration(true);
+  }
+
+  function toggleExploredStations() {
+    setShowExploredStations((visible) => !visible);
+    setIsPlayingExploration(false);
+    setExplorationCount(routeResult?.explored.length ?? 0);
   }
 
   function toggleStationClosure(stationId: number) {
@@ -205,9 +217,11 @@ export default function App() {
     <div className="app-shell">
       <header className="topbar">
         <a className="wordmark" href="#inicio" aria-label={t('brand')}>
-          <span className="wordmark-mark" aria-hidden="true"><i>A</i><i>B</i><i>G</i></span>
           <span>{t('brand')}</span>
         </a>
+        <nav className="header-actions" aria-label={t('accountLink')}>
+          <a className="account-link" href="#cuenta">{t('accountLink')}</a>
+        </nav>
         <div className="language-switch" aria-label={t('language')}>
           <button type="button" aria-pressed={language === 'es'} onClick={() => changeLanguage('es')}>ES</button>
           <span aria-hidden="true">/</span>
@@ -222,14 +236,11 @@ export default function App() {
         </aside>
       )}
 
-      <main id="inicio">
-        <section className="intro" aria-labelledby="intro-title">
-          <div className="intro-copy">
-            <p className="route-kicker"><span className="route-dot" />{t('tagline')}</p>
+      <main id="inicio" className="workspace">
+        <aside className="control-column" aria-label={t('routeSearch')}>
+          <section className="intro" aria-labelledby="intro-title">
             <h1 id="intro-title">{t('introTitle')}</h1>
-            <p className="intro-description">{t('introBody')}</p>
-          </div>
-          <form id="route-form" className="route-form" aria-label={t('routeSearch')} onSubmit={calculateRoute} aria-busy={routeLoading}>
+            <form id="route-form" className="route-form" aria-label={t('routeSearch')} onSubmit={calculateRoute} aria-busy={routeLoading}>
             <div className="route-fields">
               <StationSearch
                 field="origin"
@@ -262,28 +273,14 @@ export default function App() {
             <p className="map-select-hint" aria-live="polite">
               {origin && destination ? t('mapClosureHint') : t('mapChooseHint', { field: t(activeField) })}
             </p>
-            <label className="route-algorithm">
-              <span>{t('algorithm')}</span>
-              <select
-                value={algorithm}
-                onChange={(event) => {
-                  setAlgorithm(event.currentTarget.value as RouteRequest['algorithm']);
-                  clearRoute();
-                }}
-              >
-                <option value="BFS">{t('algorithmBfs')}</option>
-                <option value="DIJKSTRA">{t('algorithmDijkstra')}</option>
-                <option value="ASTAR">{t('algorithmAstar')}</option>
-              </select>
-            </label>
             <button className="compare-button" type="submit" disabled={!origin || !destination || routeLoading}>
               {routeLoading ? t('calculatingRoute') : t('compare')}
             </button>
             {routeError && <p className="route-request-error" role="alert">{t(routeError)}</p>}
-          </form>
-        </section>
+            </form>
+          </section>
 
-        {comparison && (
+          {comparison && (
           <>
             <CompareTable
               results={comparison.results}
@@ -300,7 +297,7 @@ export default function App() {
           </>
         )}
 
-        {routeResult && (
+          {routeResult && (
           <ResultPanel
             result={routeResult}
             language={language}
@@ -308,11 +305,6 @@ export default function App() {
             trunks={[...new Map((network?.stations ?? []).map((station) => [station.trunk.letter, station.trunk])).values()]}
             labels={{
               heading: t('resultHeading'),
-              estimatedTime: t('estimatedTime'),
-              stops: t('stops'),
-              transfers: t('resultTransfers'),
-              explored: t('explored'),
-              computeTime: t('computeTime'),
               estimateNote: t('estimateNote'),
               alreadyThere: t('alreadyThere'),
               noRoute: closedStationIds.length > 0 ? t('noRouteWithClosures') : t('noRoute'),
@@ -327,25 +319,31 @@ export default function App() {
               sameStation: t('sameStation'),
             }}
           />
-        )}
+          )}
 
-        <AccountPanel
-          language={language}
-          origin={origin}
-          destination={destination}
-          algorithm={algorithm}
-          canSaveRoute={Boolean(origin && destination && routeResult && (routeResult.status === 'OK' || routeResult.status === 'ALREADY_THERE'))}
-          onLoadFavorite={loadFavorite}
-        />
+          <AccountPanel
+            language={language}
+            origin={origin}
+            destination={destination}
+            algorithm={algorithm}
+            canSaveRoute={Boolean(origin && destination && routeResult && (routeResult.status === 'OK' || routeResult.status === 'ALREADY_THERE'))}
+            onLoadFavorite={loadFavorite}
+          />
+        </aside>
 
         <section className="map-panel" aria-labelledby="map-title">
           <div className="map-heading">
             <h2 id="map-title">{t('mapTitle')}</h2>
             <div className="map-heading__controls">
               {comparison && (
-                <button className="exploration-button" type="button" onClick={replayExploration} disabled={isPlayingExploration || !routeResult?.explored.length}>
-                  {isPlayingExploration ? t('replayingExploration') : t('replayExploration')}
-                </button>
+                <>
+                  <button className="exploration-button" type="button" onClick={replayExploration} disabled={isPlayingExploration || !routeResult?.explored.length}>
+                    {isPlayingExploration ? t('replayingExploration') : t('replayExploration')}
+                  </button>
+                  <button className="exploration-toggle" type="button" onClick={toggleExploredStations} aria-pressed={showExploredStations} disabled={!routeResult?.explored.length}>
+                    {t(showExploredStations ? 'hideExplored' : 'showExplored')}
+                  </button>
+                </>
               )}
               <label className="dataset-closure-toggle">
                 <input
@@ -356,14 +354,15 @@ export default function App() {
                 />
               <span>{t('respectDatasetClosures')} <b className="dataset-closure-count">{datasetClosedStationIds.length}</b></span>
               </label>
-              <span className="map-coordinate">BOGOTÁ · CO</span>
             </div>
           </div>
           <div className="map-canvas">
             <MapView
               network={network}
               route={routeResult}
-              exploredStationIds={routeResult ? (isPlayingExploration ? routeResult.explored.slice(0, explorationCount) : routeResult.explored) : []}
+              originStationId={origin?.id ?? null}
+              destinationStationId={destination?.id ?? null}
+              exploredStationIds={routeResult && showExploredStations ? (isPlayingExploration ? routeResult.explored.slice(0, explorationCount) : routeResult.explored) : []}
               closedStationIds={closedStationIds}
               manualClosedStationIds={[...manualClosedStationIds]}
               onToggleStationClosure={toggleStationClosure}
@@ -394,6 +393,9 @@ export default function App() {
                 manualClosure: t('manualClosure'),
                 datasetClosureIgnored: t('datasetClosureIgnored'),
                 exploredLegend: t('exploredLegend'),
+                originLegend: t('originLegend'),
+                destinationLegend: t('destinationLegend'),
+                selectedRouteLegend: t('selectedRouteLegend'),
               }}
             />
           </div>

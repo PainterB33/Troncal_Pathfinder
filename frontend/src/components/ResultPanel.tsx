@@ -8,11 +8,6 @@ interface ResultPanelProps {
   trunks: Trunk[];
   labels: {
     heading: string;
-    estimatedTime: string;
-    stops: string;
-    transfers: string;
-    explored: string;
-    computeTime: string;
     estimateNote: string;
     alreadyThere: string;
     noRoute: string;
@@ -36,11 +31,6 @@ function formatDuration(seconds: number, language: string): string {
   if (minutes > 0) parts.push(`${minutes} min`);
   if (remainder > 0) parts.push(language === 'en' ? `${remainder} sec` : `${remainder} s`);
   return parts.join(' ');
-}
-
-function formatComputeTime(microseconds: number, language: string): string {
-  if (microseconds < 1000) return `${microseconds} µs`;
-  return `${new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(microseconds / 1000)} ms`;
 }
 
 export default function ResultPanel({ result, language, algorithmLabel, trunks, labels }: ResultPanelProps) {
@@ -67,13 +57,6 @@ export default function ResultPanel({ result, language, algorithmLabel, trunks, 
       ) : (
         <>
           {isAlreadyThere && <p className="result-panel__message" role="status">{labels.alreadyThere}</p>}
-          <dl className="route-metrics">
-            <div><dt>{labels.estimatedTime}</dt><dd className="tabular-nums">{formatDuration(result.totalSeconds, language)}</dd></div>
-            <div><dt>{labels.stops}</dt><dd className="tabular-nums">{result.stops}</dd></div>
-            <div><dt>{labels.transfers}</dt><dd className="tabular-nums">{result.transfers}</dd></div>
-            <div><dt>{labels.explored}</dt><dd className="tabular-nums">{result.exploredCount}</dd></div>
-            <div><dt>{labels.computeTime}</dt><dd className="tabular-nums">{formatComputeTime(result.computeMicros, language)}</dd></div>
-          </dl>
           {result.path.length > 0 && (
             <div className="result-panel__steps">
               <h3>{labels.steps}</h3>
