@@ -5,8 +5,11 @@ export class ApiError extends Error {
   }
 }
 
+const API_BASE = (import.meta.env.VITE_API_URL ?? '').replace(/\/+$/, '');
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, {
+  const url = `${API_BASE}${path}`;
+  const response = await fetch(url, {
     ...init,
     credentials: 'same-origin',
     headers: { Accept: 'application/json', ...init?.headers },
