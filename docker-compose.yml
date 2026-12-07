@@ -21,6 +21,7 @@ services:
       DB_URL: jdbc:postgresql://db:5432/pathfinder
       DB_USER: pathfinder
       DB_PASSWORD: pathfinder
+      JWT_SECRET: ${JWT_SECRET:-}
       IMPORT_ON_START: ${IMPORT_ON_START:-true}
       PATHFINDER_DATA_DIR: /app/data
     ports:

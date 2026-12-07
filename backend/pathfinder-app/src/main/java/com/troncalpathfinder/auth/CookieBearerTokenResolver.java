@@ -12,6 +12,13 @@ public final class CookieBearerTokenResolver implements BearerTokenResolver {
 
     @Override
     public String resolve(HttpServletRequest request) {
+        String path = request.getServletPath();
+        if (!"/api/auth/me".equals(path)
+                && !"/api/favorites".equals(path)
+                && !path.startsWith("/api/favorites/")) {
+            return null;
+        }
+
         Cookie[] cookies = request.getCookies();
         if (cookies == null) return null;
         return Arrays.stream(cookies)
