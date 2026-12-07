@@ -10,7 +10,7 @@ spring:
     locations: classpath:db/migration
 
 server:
-  port: 8080
+  port: ${PORT:8080}
 
 management:
   endpoints:
@@ -25,3 +25,8 @@ pathfinder:
   import:
     on-start: ${IMPORT_ON_START:true}
     data-directory: ${PATHFINDER_DATA_DIR:data}
+
+app:
+  cookie:
+    secure: ${COOKIE_SECURE:}
+    same-site: ${COOKIE_SAME_SITE:}

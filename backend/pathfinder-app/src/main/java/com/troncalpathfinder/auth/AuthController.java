@@ -2,6 +2,8 @@ package com.troncalpathfinder.auth;
 
 import com.troncalpathfinder.api.InvalidRequestException;
 import java.time.Duration;
+import java.util.Locale;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.http.CacheControl;
@@ -25,10 +27,18 @@ public final class AuthController {
 
     private final AccountService accountService;
     private final Environment environment;
+    private final String configuredCookieSecure;
+    private final String configuredCookieSameSite;
 
-    public AuthController(AccountService accountService, Environment environment) {
+    public AuthController(
+            AccountService accountService,
+            Environment environment,
+            @Value("${app.cookie.secure:}") String configuredCookieSecure,
+            @Value("${app.cookie.same-site:}") String configuredCookieSameSite) {
         this.accountService = accountService;
         this.environment = environment;
+        this.configuredCookieSecure = configuredCookieSecure;
+        this.configuredCookieSameSite = configuredCookieSameSite;
     }
 
     @PostMapping(value = "/register", consumes = MediaType.APPLICATION_JSON_VALUE)
@@ -70,13 +80,40 @@ public final class AuthController {
 
     private ResponseCookie sessionCookie(String token, Duration maxAge) {
         boolean production = environment.acceptsProfiles(Profiles.of("prod"));
+        String configuredSameSite = normalizeSameSite(configuredCookieSameSite);
+        boolean secure = resolveCookieSecure(production, configuredSameSite);
+        String sameSite = configuredSameSite != null ? configuredSameSite : secure ? "None" : "Lax";
+        if ("None".equals(sameSite) && !secure) {
+            throw new IllegalStateException("SameSite=None requires a secure session cookie");
+        }
         return ResponseCookie.from(CookieBearerTokenResolver.COOKIE_NAME, token)
                 .httpOnly(true)
-                .secure(production)
-                .sameSite(production ? "None" : "Lax")
+                .secure(secure)
+                .sameSite(sameSite)
                 .path("/")
                 .maxAge(maxAge)
                 .build();
+    }
+
+    private boolean resolveCookieSecure(boolean production, String configuredSameSite) {
+        if (configuredCookieSecure == null || configuredCookieSecure.isBlank()) {
+            return production || "None".equals(configuredSameSite);
+        }
+        return switch (configuredCookieSecure.trim().toLowerCase(Locale.ROOT)) {
+            case "true" -> true;
+            case "false" -> false;
+            default -> throw new IllegalStateException("COOKIE_SECURE must be true or false");
+        };
+    }
+
+    private static String normalizeSameSite(String value) {
+        if (value == null || value.isBlank()) return null;
+        return switch (value.trim().toLowerCase(Locale.ROOT)) {
+            case "lax" -> "Lax";
+            case "strict" -> "Strict";
+            case "none" -> "None";
+            default -> throw new IllegalStateException("COOKIE_SAME_SITE must be Lax, Strict, or None");
+        };
     }
 
     public record RegisterRequest(String email, String password, String lang) { }
