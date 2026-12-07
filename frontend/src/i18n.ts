@@ -6,8 +6,8 @@ const savedLanguage = localStorage.getItem('pathfinder-language');
 void i18n.use(initReactI18next).init({
   resources: {
     es: { translation: {
-      brand: 'Troncal Pathfinder', tagline: 'Rutas que se pueden explicar.',
-      introTitle: 'Bogotá se mueve por líneas.', introBody: 'Elige dos estaciones. Compara cómo tres algoritmos recorren la red troncal para conectarlas.',
+      brand: 'Troncal Pathfinder', accountLink: 'Cuenta',
+      introTitle: 'Bogotá, línea a línea.',
       origin: 'Origen', destination: 'Destino', chooseStation: 'Elige una estación',
       routeSearch: 'Búsqueda de ruta',
       algorithm: 'Algoritmo',
@@ -36,7 +36,7 @@ void i18n.use(initReactI18next).init({
       bfsDifference: 'BFS busca el menor número de paradas; Dijkstra y A* buscan el menor tiempo estimado. Por eso la ruta de BFS puede tardar más.',
       replayExploration: 'Reproducir exploración', replayingExploration: 'Explorando estaciones…',
       exploredLegend: 'Estaciones exploradas', mapTitle: 'Red troncal', mapLabel: 'Mapa de estaciones de la red troncal',
-      accountEyebrow: 'Cuenta opcional', accountTitle: 'Tu cuenta', saveRoutes: 'Guarda tus rutas', myFavorites: 'Mis favoritos',
+      accountTitle: 'Tu cuenta', saveRoutes: 'Guarda tus rutas', myFavorites: 'Mis favoritos',
       checkingAccount: 'Comprobando sesión…', saveCurrentRoute: 'Guardar esta ruta', logout: 'Cerrar sesión',
       calculateBeforeSave: 'Calcula una ruta para poder guardarla.', guestFavoritesHint: 'Puedes planear y comparar rutas sin cuenta. Inicia sesión para guardar tus recorridos.',
       login: 'Iniciar sesión', register: 'Crear cuenta', loginTitle: 'Entra a tu cuenta', registerTitle: 'Crea tu cuenta',
@@ -63,8 +63,8 @@ void i18n.use(initReactI18next).init({
       openData: 'Ver fuente de datos', language: 'Idioma',
     } },
     en: { translation: {
-      brand: 'Troncal Pathfinder', tagline: 'Routes you can explain.',
-      introTitle: 'Bogotá moves on lines.', introBody: 'Choose two stations. Compare how three algorithms travel the trunk network between them.',
+      brand: 'Troncal Pathfinder', accountLink: 'Account',
+      introTitle: 'Bogotá, line by line.',
       origin: 'From', destination: 'To', chooseStation: 'Choose a station',
       routeSearch: 'Route search',
       algorithm: 'Algorithm',
@@ -93,7 +93,7 @@ void i18n.use(initReactI18next).init({
       bfsDifference: 'BFS looks for the fewest stops; Dijkstra and A* look for the shortest estimated travel time. That can make the BFS route take longer.',
       replayExploration: 'Replay exploration', replayingExploration: 'Exploring stations…',
       exploredLegend: 'Stations explored', mapTitle: 'Trunk network', mapLabel: 'Trunk network station map',
-      accountEyebrow: 'Optional account', accountTitle: 'Your account', saveRoutes: 'Save your routes', myFavorites: 'My favorites',
+      accountTitle: 'Your account', saveRoutes: 'Save your routes', myFavorites: 'My favorites',
       checkingAccount: 'Checking session…', saveCurrentRoute: 'Save this route', logout: 'Sign out',
       calculateBeforeSave: 'Calculate a route before saving it.', guestFavoritesHint: 'Plan and compare routes without an account. Sign in to save your trips.',
       login: 'Sign in', register: 'Create account', loginTitle: 'Sign in to your account', registerTitle: 'Create your account',

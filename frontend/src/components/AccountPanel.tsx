@@ -125,10 +125,9 @@ export default function AccountPanel({ language, origin, destination, algorithm,
   const authenticated = account?.authenticated === true;
 
   return (
-    <section className="account-panel" aria-labelledby="account-title">
+    <section id="cuenta" className="account-panel" aria-labelledby="account-title">
       <div className="account-panel__heading">
         <div>
-          <p className="account-panel__eyebrow">{t('accountEyebrow')}</p>
           <h2 id="account-title">{authenticated ? t('accountTitle') : t('saveRoutes')}</h2>
         </div>
         {authenticated && <span className="account-panel__email">{account.email}</span>}

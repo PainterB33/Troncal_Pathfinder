@@ -58,7 +58,8 @@ function contrastText(color: string): string {
 }
 
 function stationIcon(station: NetworkStation, zoom: number, isClosed: boolean, datasetClosureIgnored: boolean, explored: boolean): L.DivIcon {
-  const size = zoom <= 10 ? 18 : zoom <= 12 ? 22 : zoom <= 14 ? 26 : 30;
+  const showBadge = zoom >= 14;
+  const size = zoom <= 13 ? 8 : zoom <= 15 ? 24 : 30;
   const color = isHexColor(station.trunk.color) ? station.trunk.color : '#52616b';
   const letter = station.trunk.letter.replace(/[&<>"']/g, '').slice(0, 2) || '?';
   const closed = isClosed;
@@ -74,7 +75,7 @@ function stationIcon(station: NetworkStation, zoom: number, isClosed: boolean, d
 
   return L.divIcon({
     className: 'station-marker-icon',
-    html: `<span class="${classNames}" style="--trunk-color:${color};--trunk-ink:${contrastText(color)};--marker-size:${size}px"><span>${letter}</span></span>`,
+    html: `<span class="${classNames}${showBadge ? ' station-marker--labeled' : ' station-marker--dot'}" style="--trunk-color:${color};--trunk-ink:${contrastText(color)};--marker-size:${size}px"><span>${showBadge ? letter : ''}</span></span>`,
     iconSize: [size, size],
     iconAnchor: [size / 2, size / 2],
     popupAnchor: [0, -size / 2],
@@ -87,7 +88,7 @@ function NetworkBounds({ stations }: { stations: NetworkStation[] }) {
   useEffect(() => {
     if (stations.length === 0) return;
     const bounds: LatLngBoundsExpression = stations.map((station) => [station.lat, station.lon]);
-    map.fitBounds(bounds, { padding: [28, 28], maxZoom: 13 });
+    map.fitBounds(bounds, { padding: [28, 28], maxZoom: 12 });
   }, [map, stations]);
 
   return null;

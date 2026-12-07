@@ -205,9 +205,11 @@ export default function App() {
     <div className="app-shell">
       <header className="topbar">
         <a className="wordmark" href="#inicio" aria-label={t('brand')}>
-          <span className="wordmark-mark" aria-hidden="true"><i>A</i><i>B</i><i>G</i></span>
           <span>{t('brand')}</span>
         </a>
+        <nav className="header-actions" aria-label={t('accountLink')}>
+          <a className="account-link" href="#cuenta">{t('accountLink')}</a>
+        </nav>
         <div className="language-switch" aria-label={t('language')}>
           <button type="button" aria-pressed={language === 'es'} onClick={() => changeLanguage('es')}>ES</button>
           <span aria-hidden="true">/</span>
@@ -222,14 +224,11 @@ export default function App() {
         </aside>
       )}
 
-      <main id="inicio">
-        <section className="intro" aria-labelledby="intro-title">
-          <div className="intro-copy">
-            <p className="route-kicker"><span className="route-dot" />{t('tagline')}</p>
+      <main id="inicio" className="workspace">
+        <aside className="control-column" aria-label={t('routeSearch')}>
+          <section className="intro" aria-labelledby="intro-title">
             <h1 id="intro-title">{t('introTitle')}</h1>
-            <p className="intro-description">{t('introBody')}</p>
-          </div>
-          <form id="route-form" className="route-form" aria-label={t('routeSearch')} onSubmit={calculateRoute} aria-busy={routeLoading}>
+            <form id="route-form" className="route-form" aria-label={t('routeSearch')} onSubmit={calculateRoute} aria-busy={routeLoading}>
             <div className="route-fields">
               <StationSearch
                 field="origin"
@@ -262,28 +261,14 @@ export default function App() {
             <p className="map-select-hint" aria-live="polite">
               {origin && destination ? t('mapClosureHint') : t('mapChooseHint', { field: t(activeField) })}
             </p>
-            <label className="route-algorithm">
-              <span>{t('algorithm')}</span>
-              <select
-                value={algorithm}
-                onChange={(event) => {
-                  setAlgorithm(event.currentTarget.value as RouteRequest['algorithm']);
-                  clearRoute();
-                }}
-              >
-                <option value="BFS">{t('algorithmBfs')}</option>
-                <option value="DIJKSTRA">{t('algorithmDijkstra')}</option>
-                <option value="ASTAR">{t('algorithmAstar')}</option>
-              </select>
-            </label>
             <button className="compare-button" type="submit" disabled={!origin || !destination || routeLoading}>
               {routeLoading ? t('calculatingRoute') : t('compare')}
             </button>
             {routeError && <p className="route-request-error" role="alert">{t(routeError)}</p>}
-          </form>
-        </section>
+            </form>
+          </section>
 
-        {comparison && (
+          {comparison && (
           <>
             <CompareTable
               results={comparison.results}
@@ -300,7 +285,7 @@ export default function App() {
           </>
         )}
 
-        {routeResult && (
+          {routeResult && (
           <ResultPanel
             result={routeResult}
             language={language}
@@ -308,11 +293,6 @@ export default function App() {
             trunks={[...new Map((network?.stations ?? []).map((station) => [station.trunk.letter, station.trunk])).values()]}
             labels={{
               heading: t('resultHeading'),
-              estimatedTime: t('estimatedTime'),
-              stops: t('stops'),
-              transfers: t('resultTransfers'),
-              explored: t('explored'),
-              computeTime: t('computeTime'),
               estimateNote: t('estimateNote'),
               alreadyThere: t('alreadyThere'),
               noRoute: closedStationIds.length > 0 ? t('noRouteWithClosures') : t('noRoute'),
@@ -327,16 +307,17 @@ export default function App() {
               sameStation: t('sameStation'),
             }}
           />
-        )}
+          )}
 
-        <AccountPanel
-          language={language}
-          origin={origin}
-          destination={destination}
-          algorithm={algorithm}
-          canSaveRoute={Boolean(origin && destination && routeResult && (routeResult.status === 'OK' || routeResult.status === 'ALREADY_THERE'))}
-          onLoadFavorite={loadFavorite}
-        />
+          <AccountPanel
+            language={language}
+            origin={origin}
+            destination={destination}
+            algorithm={algorithm}
+            canSaveRoute={Boolean(origin && destination && routeResult && (routeResult.status === 'OK' || routeResult.status === 'ALREADY_THERE'))}
+            onLoadFavorite={loadFavorite}
+          />
+        </aside>
 
         <section className="map-panel" aria-labelledby="map-title">
           <div className="map-heading">
@@ -356,7 +337,6 @@ export default function App() {
                 />
               <span>{t('respectDatasetClosures')} <b className="dataset-closure-count">{datasetClosedStationIds.length}</b></span>
               </label>
-              <span className="map-coordinate">BOGOTÁ · CO</span>
             </div>
           </div>
           <div className="map-canvas">
