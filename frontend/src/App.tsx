@@ -21,6 +21,7 @@ export default function App() {
   const [routeResult, setRouteResult] = useState<RouteResponse | null>(null);
   const [comparison, setComparison] = useState<CompareResponse | null>(null);
   const [isPlayingExploration, setIsPlayingExploration] = useState(false);
+  const [showExploredStations, setShowExploredStations] = useState(true);
   const [explorationCount, setExplorationCount] = useState(0);
   const [routeError, setRouteError] = useState<string | null>(null);
   const [routeLoading, setRouteLoading] = useState(false);
@@ -89,6 +90,7 @@ export default function App() {
     setRouteLoading(false);
     setHasCalculatedRoute(false);
     setIsPlayingExploration(false);
+    setShowExploredStations(true);
     setExplorationCount(0);
   }
 
@@ -112,6 +114,7 @@ export default function App() {
     setRouteResult(null);
     setComparison(null);
     setIsPlayingExploration(false);
+    setShowExploredStations(true);
     setRouteError(null);
     setHasCalculatedRoute(true);
 
@@ -126,6 +129,7 @@ export default function App() {
         setServerSleeping(false);
         const selectedResult = result.results.find((item) => item.algorithm === algorithm) ?? result.results[0] ?? null;
         setRouteResult(selectedResult);
+        setShowExploredStations(true);
         setExplorationCount(selectedResult?.explored.length ?? 0);
       }
     } catch (error) {
@@ -153,12 +157,20 @@ export default function App() {
     setRouteResult(result);
     setExplorationCount(result.explored.length);
     setIsPlayingExploration(false);
+    setShowExploredStations(true);
   }
 
   function replayExploration() {
     if (!routeResult || routeResult.explored.length === 0) return;
+    setShowExploredStations(true);
     setExplorationCount(0);
     setIsPlayingExploration(true);
+  }
+
+  function toggleExploredStations() {
+    setShowExploredStations((visible) => !visible);
+    setIsPlayingExploration(false);
+    setExplorationCount(routeResult?.explored.length ?? 0);
   }
 
   function toggleStationClosure(stationId: number) {
@@ -324,9 +336,14 @@ export default function App() {
             <h2 id="map-title">{t('mapTitle')}</h2>
             <div className="map-heading__controls">
               {comparison && (
-                <button className="exploration-button" type="button" onClick={replayExploration} disabled={isPlayingExploration || !routeResult?.explored.length}>
-                  {isPlayingExploration ? t('replayingExploration') : t('replayExploration')}
-                </button>
+                <>
+                  <button className="exploration-button" type="button" onClick={replayExploration} disabled={isPlayingExploration || !routeResult?.explored.length}>
+                    {isPlayingExploration ? t('replayingExploration') : t('replayExploration')}
+                  </button>
+                  <button className="exploration-toggle" type="button" onClick={toggleExploredStations} aria-pressed={showExploredStations} disabled={!routeResult?.explored.length}>
+                    {t(showExploredStations ? 'hideExplored' : 'showExplored')}
+                  </button>
+                </>
               )}
               <label className="dataset-closure-toggle">
                 <input
@@ -343,7 +360,9 @@ export default function App() {
             <MapView
               network={network}
               route={routeResult}
-              exploredStationIds={routeResult ? (isPlayingExploration ? routeResult.explored.slice(0, explorationCount) : routeResult.explored) : []}
+              originStationId={origin?.id ?? null}
+              destinationStationId={destination?.id ?? null}
+              exploredStationIds={routeResult && showExploredStations ? (isPlayingExploration ? routeResult.explored.slice(0, explorationCount) : routeResult.explored) : []}
               closedStationIds={closedStationIds}
               manualClosedStationIds={[...manualClosedStationIds]}
               onToggleStationClosure={toggleStationClosure}
@@ -374,6 +393,9 @@ export default function App() {
                 manualClosure: t('manualClosure'),
                 datasetClosureIgnored: t('datasetClosureIgnored'),
                 exploredLegend: t('exploredLegend'),
+                originLegend: t('originLegend'),
+                destinationLegend: t('destinationLegend'),
+                selectedRouteLegend: t('selectedRouteLegend'),
               }}
             />
           </div>

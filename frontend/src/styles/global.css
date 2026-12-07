@@ -144,7 +144,8 @@ h1 { max-width: 11ch; font-size: clamp(3rem, 6vw, 5rem); letter-spacing: -0.025e
 .dataset-closure-toggle input:focus-visible { outline: 3px solid #075985; outline-offset: 2px; }
 .dataset-closure-count { color: var(--color-muted); font-variant-numeric: tabular-nums; }
 .exploration-button { min-height: 2rem; padding: 0.25rem 0.55rem; border: 1px solid var(--color-ink); background: var(--color-ink); color: white; font-size: 0.78rem; cursor: pointer; }
-.exploration-button:disabled { opacity: 0.6; cursor: wait; }
+.exploration-toggle { min-height: 2rem; padding: 0.25rem 0.55rem; border: 1px solid var(--color-ink); background: var(--color-surface); color: var(--color-ink); font-size: 0.78rem; cursor: pointer; }
+.exploration-button:disabled, .exploration-toggle:disabled { opacity: 0.6; cursor: not-allowed; }
 h2 { font-size: 1.7rem; }
 .map-coordinate { color: var(--color-muted); font-size: 0.72rem; letter-spacing: 0.12em; }
 .map-canvas { position: relative; height: clamp(22rem, 64vh, 35rem); overflow: hidden; background: #e4e9eb; }
@@ -177,6 +178,9 @@ h2 { font-size: 1.7rem; }
 .network-legend__works-swatch { width: 1.05rem; height: 1.05rem; border: 2px dashed #19252d; outline: 2px dashed var(--color-signal); outline-offset: 1px; border-radius: 50%; background: #f8fafb; }
 .network-legend__dataset-open { width: 1.15rem; height: 1.15rem; border: 1px solid #19252d; border-radius: 50%; outline: 2px dashed var(--color-signal); outline-offset: 1px; background: #f8fafb; }
 .network-legend__explored { width: 1.05rem; height: 1.05rem; border: 2px solid #f8fafb; border-radius: 50%; background: #52616b; box-shadow: 0 0 0 3px #f5c84b; }
+.network-legend__origin { width: 1rem; height: 1rem; border: 3px solid var(--color-route-green); border-radius: 50%; background: var(--color-surface); box-shadow: 0 0 0 1px var(--color-ink); }
+.network-legend__destination { width: 0.8rem; height: 0.8rem; border: 2px solid var(--color-route-red); border-radius: 2px; background: var(--color-surface); box-shadow: 0 0 0 1px var(--color-ink); transform: rotate(45deg); }
+.network-legend__selected-route { width: 1.45rem; border-top: 6px solid var(--color-signal); box-shadow: 0 -1px 0 var(--color-ink), 0 1px 0 var(--color-ink); }
 .map-status { position: absolute; z-index: 800; top: 0.8rem; left: 50%; max-width: calc(100% - 2rem); margin: 0; padding: 0.55rem 0.8rem; transform: translateX(-50%); border: 1px solid var(--color-rule); background: rgb(248 250 251 / 94%); color: var(--color-ink); text-align: center; font-size: 0.88rem; }
 .map-status--error { border-color: #ad343b; }
 .tabular-nums { font-variant-numeric: tabular-nums; }
@@ -251,11 +255,15 @@ h2 { font-size: 1.7rem; }
 .station-marker--dot { border: 1px solid #fff; box-shadow: 0 0 0 1px rgb(25 37 45 / 40%); }
 .station-marker--dot > span { display: none; }
 .station-marker--labeled { border-width: 2px; }
-.station-marker--explored { z-index: 2; animation: station-reveal 560ms ease-out both; }
+.station-marker--explored { z-index: 2; animation: station-reveal 620ms ease-out both; }
+.station-marker--origin::before, .station-marker--destination::before { position: absolute; z-index: 1; content: ''; pointer-events: none; }
+.station-marker--origin::before { inset: -5px; border: 2px solid var(--color-route-green); border-radius: 50%; box-shadow: 0 0 0 2px #f8fafb; }
+.station-marker--destination::before { inset: -5px; border: 2px solid var(--color-route-red); border-radius: 2px; background: transparent; box-shadow: 0 0 0 2px #f8fafb; transform: rotate(45deg); }
+.station-marker > span { z-index: 2; }
 @keyframes station-reveal {
-  0% { transform: scale(0.72); box-shadow: 0 0 0 0 rgb(255 255 255 / 95%), 0 0 0 0 #f5c84b; }
-  48% { transform: scale(1.42); box-shadow: 0 0 0 4px rgb(255 255 255 / 95%), 0 0 0 10px #f5c84b, 0 0 18px 12px rgb(245 200 75 / 85%); }
-  100% { transform: scale(1.18); box-shadow: 0 0 0 3px rgb(255 255 255 / 95%), 0 0 0 7px #f5c84b, 0 1px 4px rgb(25 37 45 / 45%); }
+  0% { transform: scale(0.92); box-shadow: 0 1px 4px rgb(25 37 45 / 45%); }
+  50% { transform: scale(1.18); box-shadow: 0 0 0 2px rgb(255 255 255 / 95%), 0 0 0 5px #f5c84b; }
+  100% { transform: scale(1.08); box-shadow: 0 0 0 2px rgb(255 255 255 / 95%), 0 0 0 4px #f5c84b, 0 1px 4px rgb(25 37 45 / 45%); }
 }
 @media (max-width: 760px) {
   html, body, #root { width: 100%; max-width: 100%; overflow-x: hidden; }
@@ -286,5 +294,5 @@ h2 { font-size: 1.7rem; }
   .compare-table th, .compare-table td { padding-right: 0.12rem; padding-left: 0.12rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .station-marker--explored { animation: none; transform: scale(1.18); }
+  .station-marker--explored { animation: none; transform: scale(1.08); }
 }
