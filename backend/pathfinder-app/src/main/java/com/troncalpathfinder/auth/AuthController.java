@@ -69,10 +69,11 @@ public final class AuthController {
     }
 
     private ResponseCookie sessionCookie(String token, Duration maxAge) {
+        boolean production = environment.acceptsProfiles(Profiles.of("prod"));
         return ResponseCookie.from(CookieBearerTokenResolver.COOKIE_NAME, token)
                 .httpOnly(true)
-                .secure(environment.acceptsProfiles(Profiles.of("prod")))
-                .sameSite("Lax")
+                .secure(production)
+                .sameSite(production ? "None" : "Lax")
                 .path("/")
                 .maxAge(maxAge)
                 .build();
