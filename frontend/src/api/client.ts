@@ -11,7 +11,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const url = `${API_BASE}${path}`;
   const response = await fetch(url, {
     ...init,
-    credentials: 'same-origin',
+    credentials: 'include',
     headers: { Accept: 'application/json', ...init?.headers },
   });
 
