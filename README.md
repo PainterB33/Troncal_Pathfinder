@@ -66,6 +66,69 @@ flowchart LR
 
 La API carga la red desde PostgreSQL y construye el grafo en memoria; los algoritmos no consultan la base de datos. Consulta [`ARCHITECTURE.md`](ARCHITECTURE.md) para el detalle de componentes y decisiones.
 
+## Stack técnico
+
+### Frontend
+- React 19 y TypeScript
+- Vite 6
+- Leaflet y React Leaflet para el mapa interactivo
+- i18next y react-i18next para soporte en español e inglés
+- Vitest para pruebas unitarias
+- Fetch API con envío de credenciales HTTP
+
+### Backend
+- Java 21
+- Spring Boot 4.2
+- Spring Security y Spring OAuth2 Resource Server
+- Spring JDBC
+- Maven
+- PostgreSQL 16
+- Flyway para migraciones de base de datos
+- Docker y Docker Compose
+
+El backend está dividido en dos módulos:
+
+- `pathfinder-core`: implementación independiente de Spring de los algoritmos y el modelo del grafo.
+- `pathfinder-app`: API HTTP, persistencia, importación de datos y autenticación.
+
+### Algoritmos
+- BFS para minimizar el número de estaciones o tramos recorridos.
+- Dijkstra para minimizar el tiempo estimado.
+- A* para minimizar el tiempo estimado mediante una heurística admisible basada en distancia.
+
+### Arquitectura y patrones
+- Arquitectura por capas: API, servicios, persistencia y núcleo de algoritmos.
+- Separación entre dominio de rutas y aplicación web.
+- Grafo inmutable construido al iniciar la aplicación.
+- Patrón Controller–Service–Repository mediante controladores, servicios y `JdbcClient`.
+- DTO y records de Java para transportar datos entre la API y sus clientes.
+- Migraciones versionadas con Flyway.
+- Importador reproducible para datos abiertos y archivos GeoJSON/CSV.
+- API REST con autenticación stateless.
+- Configuración externa mediante variables de entorno.
+- Pruebas unitarias e integración en backend y frontend.
+
+### Autenticación JWT
+Las cuentas utilizan JWT con Spring Security. Después del registro o inicio de sesión, el backend genera un token firmado con el algoritmo **HS256**:
+
+- Vigencia: 7 días.
+- El identificador del usuario se almacena en el claim `subject`.
+- El token se envía dentro de una cookie `HttpOnly` llamada `PATHFINDER_SESSION`.
+- La cookie usa `SameSite=Lax` y puede habilitar `Secure` en producción.
+- Los endpoints públicos siguen disponibles, mientras que las rutas favoritas requieren autenticación.
+- El secreto se proporciona mediante `JWT_SECRET`.
+- En producción, el secreto debe tener al menos 32 bytes.
+- Sin `JWT_SECRET` en desarrollo, la aplicación genera una clave temporal que se pierde al reiniciar.
+
+La autenticación protege la creación, consulta y eliminación de rutas favoritas. Las búsquedas de rutas no necesitan iniciar sesión.
+
+### Infraestructura
+- PostgreSQL ejecutado en contenedor.
+- API Spring Boot ejecutada en Docker.
+- Frontend desarrollado por separado con Vite.
+- Volumen persistente para los datos de PostgreSQL.
+- Verificación de salud del contenedor de la API.
+
 ## Datos y atribución
 
 Datos: **TRANSMILENIO S.A., Portal de Datos Abiertos**. El portal indica licencia **CC BY-SA 4.0**; la página individual del dataset no declara una licencia propia. El proyecto conserva los archivos originales y distribuye los derivados con modificaciones: filtra trazados excluidos, ordena estaciones, cura enlaces y calcula distancias y tiempos estimados. Dataset descargado el **2026-12-03**. Más detalles y la atribución completa: [`data/PROVENANCE.md`](data/PROVENANCE.md) y [`data/LICENSE-DATA.md`](data/LICENSE-DATA.md).
@@ -159,6 +222,69 @@ flowchart LR
 ```
 
 The API loads the network from PostgreSQL and builds the graph in memory; the algorithms do not query the database. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for component details and decisions.
+
+## Technology Stack
+
+### Frontend
+- React 19 and TypeScript
+- Vite 6
+- Leaflet and React Leaflet for the interactive map
+- i18next and react-i18next for Spanish and English support
+- Vitest for unit testing
+- Fetch API with HTTP credentials support
+
+### Backend
+- Java 21
+- Spring Boot 4.2
+- Spring Security and Spring OAuth2 Resource Server
+- Spring JDBC
+- Maven
+- PostgreSQL 16
+- Flyway for database migrations
+- Docker and Docker Compose
+
+The backend is divided into two modules:
+
+- `pathfinder-core`: Spring-independent implementation of the algorithms and graph model.
+- `pathfinder-app`: HTTP API, persistence, data importing, and authentication.
+
+### Algorithms
+- BFS to minimize the number of stations or route segments.
+- Dijkstra to minimize estimated travel time.
+- A* to minimize estimated travel time using an admissible distance-based heuristic.
+
+### Architecture and Patterns
+- Layered architecture: API, services, persistence, and algorithm core.
+- Separation between the routing domain and the web application.
+- Immutable graph built when the application starts.
+- Controller–Service–Repository pattern using controllers, services, and `JdbcClient`.
+- Java records and DTOs for data exchanged through the API.
+- Versioned database migrations with Flyway.
+- Reproducible importer for open data and GeoJSON/CSV files.
+- REST API with stateless authentication.
+- External configuration using environment variables.
+- Unit and integration tests in the backend and frontend.
+
+### JWT Authentication
+Account authentication uses JWT with Spring Security. After registration or login, the backend generates a token signed with **HS256**:
+
+- Lifetime: 7 days.
+- The user ID is stored in the `subject` claim.
+- The token is delivered through an `HttpOnly` cookie named `PATHFINDER_SESSION`.
+- The cookie uses `SameSite=Lax` and can enable `Secure` in production.
+- Public endpoints remain accessible, while favorite routes require authentication.
+- The signing secret is supplied through `JWT_SECRET`.
+- In production, the secret must contain at least 32 bytes.
+- Without `JWT_SECRET` during development, the application generates a temporary key that is discarded after restart.
+
+Authentication protects listing, creating, and deleting favorite routes. Route searches do not require sign-in.
+
+### Infrastructure
+- PostgreSQL running in a container.
+- Spring Boot API running in Docker.
+- Frontend developed separately with Vite.
+- Persistent volume for PostgreSQL data.
+- Health check for the API container.
 
 ## Data and attribution
 
