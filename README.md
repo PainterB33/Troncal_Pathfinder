@@ -1,4 +1,6 @@
-Deployment URL: https://troncal-pathfinder.onrender.com/ 
+Deployment URL: https://troncal-pathfinder.onrender.com/
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 # Español
 
