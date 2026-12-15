@@ -42,18 +42,20 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    const slowNotice = window.setTimeout(() => { if (active) setServerSleeping(true); }, 4000);
     api.network()
       .then((response) => { if (active) { setNetwork(response); setServerSleeping(false); } })
       .catch(() => { if (active) { setNetworkError(true); setServerSleeping(true); } })
-      .finally(() => { if (active) setNetworkLoading(false); });
+      .finally(() => { if (active) { window.clearTimeout(slowNotice); setNetworkLoading(false); } });
     api.meta()
       .then((response) => { if (active) setMeta(response); })
       .catch(() => { /* the footer simply omits the dataset date */ });
-    return () => { active = false; };
+    return () => { active = false; window.clearTimeout(slowNotice); };
   }, []);
 
   function retryNetwork() {
     setNetworkLoading(true);
+    const slowNotice = window.setTimeout(() => setServerSleeping(true), 4000);
     api.network()
       .then((response) => {
         setNetwork(response);
@@ -64,7 +66,10 @@ export default function App() {
         setNetworkError(true);
         setServerSleeping(true);
       })
-      .finally(() => setNetworkLoading(false));
+      .finally(() => {
+        window.clearTimeout(slowNotice);
+        setNetworkLoading(false);
+      });
   }
 
   useEffect(() => () => routeController.current?.abort(), []);
