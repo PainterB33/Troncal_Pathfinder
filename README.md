@@ -1,4 +1,6 @@
-Deployment URL: https://troncal-pathfinder.onrender.com/ 
+Deployment URL: https://troncal-pathfinder.onrender.com/
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 # Español
 
@@ -67,6 +69,11 @@ flowchart LR
 La API carga la red desde PostgreSQL y construye el grafo en memoria; los algoritmos no consultan la base de datos. Consulta [`ARCHITECTURE.md`](ARCHITECTURE.md) para el detalle de componentes y decisiones.
 
 ## Stack técnico
+
+### Despliegue
+- Neon -> Database
+- Render (web service) -> Backend
+- Render (static site) -> Frontend
 
 ### Frontend
 - React 19 y TypeScript
@@ -224,6 +231,11 @@ flowchart LR
 The API loads the network from PostgreSQL and builds the graph in memory; the algorithms do not query the database. See [`ARCHITECTURE.md`](ARCHITECTURE.md) for component details and decisions.
 
 ## Technology Stack
+
+### Deployment
+- Neon -> Database
+- Render (web service) -> Backend
+- Render (static site) -> Frontend
 
 ### Frontend
 - React 19 and TypeScript
