@@ -98,6 +98,7 @@ h1 { max-width: 11ch; font-size: clamp(3rem, 6vw, 5rem); letter-spacing: -0.025e
 .route-point--transfer, .route-point--large { width: 1.2rem; height: 1.2rem; border: 3px solid var(--color-ink); background: var(--color-signal); }
 .ride-stop strong, .ride-stop > span:last-child { grid-column: 2; min-width: 0; }
 .ride-stop--intermediate { color: var(--color-muted); font-size: 0.9rem; }
+.ride-stop__no-stop { grid-column: 2; justify-self: start; color: var(--color-muted); font-size: 0.78rem; font-style: italic; }
 .ride-stop__toggle { grid-column: 2; justify-self: start; padding: 0.15rem 0; border: 0; background: none; color: var(--color-ink); font-size: 0.82rem; text-decoration: underline; text-underline-offset: 0.18em; cursor: pointer; }
 .transfer-segment { position: relative; display: grid; grid-template-columns: 1.45rem minmax(0, 1fr); column-gap: 0.65rem; padding: 0.15rem 0 0.5rem; }
 .transfer-segment__point { z-index: 1; display: grid; place-items: start center; }

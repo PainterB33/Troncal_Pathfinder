@@ -14,8 +14,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.BitSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -52,7 +54,7 @@ public final class RouteService {
             throw new InvalidRequestException("algorithm must be BFS, DIJKSTRA, or ASTAR");
         }
         SearchResult result = medianSearch(() -> search(graph, query, algorithm));
-        return toResponse(graph, result, algorithm.name());
+        return toResponse(graph, result, algorithm.name(), query.options().blocked());
     }
 
     public CompareResponse compare(RouteController.CompareRequest request) {
@@ -77,9 +79,9 @@ public final class RouteService {
         }
 
         List<RouteResponse> results = List.of(
-                toResponse(graph, bfsResult, Algorithm.BFS.name()),
-                toResponse(graph, dijkstraResult, Algorithm.DIJKSTRA.name()),
-                toResponse(graph, aStarResult, Algorithm.ASTAR.name()));
+                toResponse(graph, bfsResult, Algorithm.BFS.name(), query.options().blocked()),
+                toResponse(graph, dijkstraResult, Algorithm.DIJKSTRA.name(), query.options().blocked()),
+                toResponse(graph, aStarResult, Algorithm.ASTAR.name(), query.options().blocked()));
         String note = "NOT_APPLICABLE";
         if (bfsResult.status() == SearchStatus.FOUND && dijkstraResult.status() == SearchStatus.FOUND) {
             note = bfsResult.totalSeconds() > dijkstraResult.totalSeconds() ? "BFS_DIFFERS" : "SAME_COST";
@@ -133,9 +135,11 @@ public final class RouteService {
         return graph.indexOfId(stationId).orElseThrow(() -> new StationNotFoundException(stationId));
     }
 
-    private RouteResponse toResponse(Graph graph, SearchResult result, String algorithm) {
+    private RouteResponse toResponse(Graph graph, SearchResult result, String algorithm, BitSet blockedNodes) {
         int[] path = result.path();
         int[] expanded = result.expanded();
+        Set<Integer> closedStationIds = new HashSet<>();
+        blockedNodes.stream().forEach(node -> closedStationIds.add(graph.idAt(node)));
         List<Integer> pathIds = new ArrayList<>(path.length);
         for (int node : path) pathIds.add(graph.idAt(node));
         Map<Integer, StationDetails> stations = stationDetails(pathIds);
@@ -160,7 +164,8 @@ public final class RouteService {
                 }
             }
             StationDetails station = stations.get(graph.idAt(node));
-            steps.add(new PathStep(station.id(), station.name(), station.lat(), station.lon(), legToNext, trunkLetter));
+            steps.add(new PathStep(station.id(), station.name(), station.lat(), station.lon(),
+                    legToNext, trunkLetter, closedStationIds.contains(station.id())));
         }
         List<Integer> exploredIds = new ArrayList<>(expanded.length);
         for (int node : expanded) exploredIds.add(graph.idAt(node));
@@ -220,7 +225,7 @@ public final class RouteService {
     public record RouteRequest(Integer originId, Integer destinationId, String algorithm,
                                List<Integer> closedStationIds, Integer transferPenaltySeconds) { }
     public record PathStep(int stationId, String name, double lat, double lon,
-                           String legToNext, String trunkLetter) { }
+                           String legToNext, String trunkLetter, boolean noStop) { }
     public record RouteResponse(String algorithm, String status, int totalSeconds, int stops, int transfers,
                                 List<PathStep> path, int exploredCount, List<Integer> explored,
                                 long computeMicros) { }

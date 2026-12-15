@@ -44,6 +44,7 @@ export interface RouteRequest {
 export interface RouteStep {
   stationId: number; name: string; lat: number; lon: number;
   legToNext: 'RIDE' | 'TRANSFER' | null; trunkLetter: string | null;
+  noStop: boolean;
 }
 export interface RouteResponse {
   algorithm: string; status: string; totalSeconds: number; stops: number; transfers: number;

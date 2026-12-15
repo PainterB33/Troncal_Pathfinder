@@ -10,6 +10,7 @@ function step(stationId: number, legToNext: RouteStep['legToNext'], trunkLetter:
     lon: -74,
     legToNext,
     trunkLetter,
+    noStop: false,
   };
 }
 

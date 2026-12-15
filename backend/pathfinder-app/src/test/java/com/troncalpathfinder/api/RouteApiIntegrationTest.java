@@ -106,6 +106,47 @@ class RouteApiIntegrationTest {
     }
 
     @Test
+    void closedStationPassedThroughByRideIsMarkedNoStop() throws Exception {
+        HttpResult openRoute = post("/api/routes", """
+                {"originId":2000,"destinationId":7000,"algorithm":"ASTAR"}
+                """);
+        assertEquals(200, openRoute.status());
+        JsonNode openPath = objectMapper.readTree(openRoute.body()).path("path");
+
+        int passThroughIndex = -1;
+        for (int i = 1; i < openPath.size() - 1; i++) {
+            if ("RIDE".equals(openPath.get(i - 1).path("legToNext").stringValue())
+                    && "RIDE".equals(openPath.get(i).path("legToNext").stringValue())) {
+                passThroughIndex = i;
+                break;
+            }
+        }
+        assertTrue(passThroughIndex > 0, "expected an intermediate station surrounded by ride legs");
+        int closedStationId = openPath.get(passThroughIndex).path("stationId").asInt();
+
+        HttpResult closedRoute = post("/api/routes", """
+                {"originId":2000,"destinationId":7000,"algorithm":"ASTAR","closedStationIds":[%d]}
+                """.formatted(closedStationId));
+        assertEquals(200, closedRoute.status());
+        JsonNode closedBody = objectMapper.readTree(closedRoute.body());
+        assertEquals("OK", closedBody.path("status").stringValue());
+        assertEquals(objectMapper.readTree(openRoute.body()).path("totalSeconds").asInt(),
+                closedBody.path("totalSeconds").asInt());
+
+        JsonNode closedPath = closedBody.path("path");
+        boolean foundPassThrough = false;
+        for (JsonNode step : closedPath) {
+            if (step.path("stationId").asInt() == closedStationId) {
+                foundPassThrough = true;
+                assertTrue(step.path("noStop").asBoolean());
+            } else {
+                assertEquals(false, step.path("noStop").asBoolean());
+            }
+        }
+        assertTrue(foundPassThrough, "route should pass through the closed station");
+    }
+
+    @Test
     void registrationLoginLogoutAndMeUseBcryptAndHttpOnlySessionCookie() throws Exception {
         String email = "phase3-" + System.nanoTime() + "@example.com";
         String password = "secure-password-123";

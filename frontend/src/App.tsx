@@ -326,6 +326,7 @@ export default function App() {
               expand: t('expandStops'),
               collapse: t('collapseStops'),
               sameStation: t('sameStation'),
+              noStop: t('noStop'),
             }}
           />
           )}

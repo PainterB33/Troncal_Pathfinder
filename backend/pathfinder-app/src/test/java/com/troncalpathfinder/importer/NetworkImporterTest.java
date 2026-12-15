@@ -193,10 +193,10 @@ class NetworkImporterTest {
 
         assertEquals(149, network.stations().size());
         assertEquals(7, network.stations().stream().filter(NetworkDefinition.Station::closedByDataset).count());
-        assertEquals(22, network.transfers().size());
+        assertEquals(21, network.transfers().size());
         assertTrue(network.transfers().stream()
                 .anyMatch(transfer -> transfer.fromStationId() == 8002 && transfer.toStationId() == 9004));
-        for (String pair : List.of("7010-7506", "7111-7112", "9001-9005", "10008-10009")) {
+        for (String pair : List.of("7010-7506", "7111-7112", "9001-9005", "10008-10009", "9108-9109")) {
             assertTrue(network.rides().stream()
                     .anyMatch(ride -> (ride.fromStationId() + "-" + ride.toStationId()).equals(pair)));
         }

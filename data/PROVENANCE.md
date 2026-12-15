@@ -69,7 +69,7 @@ larger bridged gap fails import.
 The snapshot contains three station rows on `TZ022`, leaving 149 stations.
 `data/network_links.csv` contains the three `tipo_esta = 3` interchanges
 confirmed by the dataset dictionary, plus the client-reviewed links that make
-the structural graph connected (22 transfers and 4 continuations). This
+the structural graph connected (21 transfers and 5 continuations). This
 includes the client-confirmed pedestrian transfer 8002–9004 within the same
 source troncal letter. The unselected candidates in
 `data/network_links.candidates.csv` are not imported.
