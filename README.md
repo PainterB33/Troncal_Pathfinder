@@ -1,14 +1,11 @@
-Deployment URL: https://troncal-pathfinder.onrender.com/
-
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 # Español
 
-[English](#english)
+[English](#english) · [Demo en vivo](https://troncal-pathfinder.onrender.com/)
 
 ## Troncal Pathfinder
 
-<!-- La demo GIF se agregará en T5.3. -->
 ![Demo de Troncal Pathfinder](docs/demo.gif)
 
 Troncal Pathfinder permite explorar rutas entre estaciones troncales de Bogotá y comparar cómo BFS, Dijkstra y A* encuentran caminos. La red se construye a partir de datos abiertos de TRANSMILENIO S.A.; sus tiempos de viaje son estimaciones. El proyecto también permite visualizar estaciones cerradas y recalcular rutas.
@@ -98,22 +95,11 @@ El backend está dividido en dos módulos:
 - `pathfinder-core`: implementación independiente de Spring de los algoritmos y el modelo del grafo.
 - `pathfinder-app`: API HTTP, persistencia, importación de datos y autenticación.
 
-### Algoritmos
-- BFS para minimizar el número de estaciones o tramos recorridos.
-- Dijkstra para minimizar el tiempo estimado.
-- A* para minimizar el tiempo estimado mediante una heurística admisible basada en distancia.
-
 ### Arquitectura y patrones
-- Arquitectura por capas: API, servicios, persistencia y núcleo de algoritmos.
-- Separación entre dominio de rutas y aplicación web.
+- Controladores y servicios con `JdbcClient`, sin capa de repositorio.
+- DTOs con records de Java para la API.
 - Grafo inmutable construido al iniciar la aplicación.
-- Patrón Controller–Service–Repository mediante controladores, servicios y `JdbcClient`.
-- DTO y records de Java para transportar datos entre la API y sus clientes.
-- Migraciones versionadas con Flyway.
-- Importador reproducible para datos abiertos y archivos GeoJSON/CSV.
-- API REST con autenticación stateless.
 - Configuración externa mediante variables de entorno.
-- Pruebas unitarias e integración en backend y frontend.
 
 ### Autenticación JWT
 Las cuentas utilizan JWT con Spring Security. Después del registro o inicio de sesión, el backend genera un token firmado con el algoritmo **HS256**:
@@ -134,7 +120,6 @@ La autenticación protege la creación, consulta y eliminación de rutas favorit
 - API Spring Boot ejecutada en Docker.
 - Frontend desarrollado por separado con Vite.
 - Volumen persistente para los datos de PostgreSQL.
-- Verificación de salud del contenedor de la API.
 
 ## Datos y atribución
 
@@ -160,17 +145,16 @@ npm test
 
 ## Licencias
 
-Los datos originales y derivados se atribuyen bajo el aviso CC BY-SA 4.0 del portal, con la salvedad descrita en `data/LICENSE-DATA.md`. No se encontró un archivo `LICENSE` para el código en el repositorio al preparar esta documentación; la licencia del código está pendiente de elección.
+El código del proyecto está bajo la licencia MIT; consulta [`LICENSE`](LICENSE). Los datos originales y derivados se atribuyen bajo el aviso CC BY-SA 4.0 del portal, con la salvedad descrita en `data/LICENSE-DATA.md`.
 
 ---
 
 # English
 
-[Español](#español)
+[Español](#español) · [Live demo](https://troncal-pathfinder.onrender.com/)
 
 ## Troncal Pathfinder
 
-<!-- The demo GIF will be added in T5.3. -->
 ![Troncal Pathfinder demo](docs/demo.gif)
 
 Troncal Pathfinder lets you explore routes between Bogotá's trunk stations and compare how BFS, Dijkstra, and A* find paths. The network comes from TRANSMILENIO S.A. open data; travel times are estimates. The project also lets you display closed stations and recalculate routes.
@@ -260,22 +244,11 @@ The backend is divided into two modules:
 - `pathfinder-core`: Spring-independent implementation of the algorithms and graph model.
 - `pathfinder-app`: HTTP API, persistence, data importing, and authentication.
 
-### Algorithms
-- BFS to minimize the number of stations or route segments.
-- Dijkstra to minimize estimated travel time.
-- A* to minimize estimated travel time using an admissible distance-based heuristic.
-
 ### Architecture and Patterns
-- Layered architecture: API, services, persistence, and algorithm core.
-- Separation between the routing domain and the web application.
+- Controllers and services using `JdbcClient`, with no repository layer.
+- Java records as DTOs for the API.
 - Immutable graph built when the application starts.
-- Controller–Service–Repository pattern using controllers, services, and `JdbcClient`.
-- Java records and DTOs for data exchanged through the API.
-- Versioned database migrations with Flyway.
-- Reproducible importer for open data and GeoJSON/CSV files.
-- REST API with stateless authentication.
 - External configuration using environment variables.
-- Unit and integration tests in the backend and frontend.
 
 ### JWT Authentication
 Account authentication uses JWT with Spring Security. After registration or login, the backend generates a token signed with **HS256**:
@@ -296,7 +269,6 @@ Authentication protects listing, creating, and deleting favorite routes. Route s
 - Spring Boot API running in Docker.
 - Frontend developed separately with Vite.
 - Persistent volume for PostgreSQL data.
-- Health check for the API container.
 
 ## Data and attribution
 
@@ -322,4 +294,4 @@ npm test
 
 ## Licenses
 
-The original and derived data are attributed under the portal's CC BY-SA 4.0 notice, subject to the caveat documented in `data/LICENSE-DATA.md`. No `LICENSE` file for the code was present in the repository when this documentation was prepared; the code license remains to be selected.
+The project code is licensed under the MIT License; see [`LICENSE`](LICENSE). The original and derived data are attributed under the portal's CC BY-SA 4.0 notice, subject to the caveat documented in `data/LICENSE-DATA.md`.

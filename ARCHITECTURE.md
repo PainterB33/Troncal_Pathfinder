@@ -49,6 +49,7 @@ consistent. The schema is in
 The product excludes zonal buses, feeders, schedules, fares, geolocation, and
 real-time vehicle data. The imported network is a dated snapshot and its travel
 times are estimates. The graph is rebuilt at application startup rather than
-updated live. The current `docker-compose.yml` starts PostgreSQL and the API;
-the frontend currently runs separately with Vite. An nginx frontend service
-and public hosting are not yet present in Compose.
+updated live. The current `docker-compose.yml` starts PostgreSQL and the API
+for local development; the frontend runs separately with Vite. In production
+the API is a Render web service, the frontend a Render static site, and
+PostgreSQL is hosted on Neon.

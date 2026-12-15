@@ -44,7 +44,7 @@ dictionary but do not occur in this snapshot.
 
 ## Processing and exclusions
 
-The original files are not edited. The planned importer derives the network
+The original files are not edited. The importer derives the network
 from them by:
 
 - excluding stations on trazado `TZ022` and excluding trazados `TZ022` and

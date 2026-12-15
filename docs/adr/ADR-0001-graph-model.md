@@ -30,4 +30,4 @@ transfer walking time uses 1.2 m/s. Weights are positive integer seconds.
 The standard graph algorithms can run without station-layer state. The query
 penalty does not mutate the shared graph. A client-reviewed same-trunk
 pedestrian interchange can remain a `TRANSFER` when it connects distinct
-traces. See [the graph and weight rules](../../P1-Troncal-Pathfinder-Guia-Desarrollo.md).
+traces. The weight rules above summarize the modeling choices.
