@@ -2,6 +2,7 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 const savedLanguage = localStorage.getItem('pathfinder-language');
+const initialLanguage = savedLanguage === 'en' ? 'en' : 'es';
 
 void i18n.use(initReactI18next).init({
   resources: {
@@ -13,7 +14,7 @@ void i18n.use(initReactI18next).init({
       algorithm: 'Algoritmo',
       algorithmBfs: 'Menos paradas (BFS)', algorithmDijkstra: 'Menor tiempo (Dijkstra)',
       algorithmAstar: 'Menor tiempo, explora menos (A*)',
-      calculateRoute: 'Calcular ruta', calculatingRoute: 'Calculando…',
+      calculatingRoute: 'Calculando…',
       resultHeading: 'Ruta calculada', estimatedTime: 'Tiempo estimado', stops: 'Paradas',
       resultTransfers: 'Transbordos', explored: 'Estaciones exploradas', computeTime: 'Cómputo',
       estimateNote: 'El tiempo es una estimación, no un horario.', alreadyThere: 'Ya estás en esa estación.',
@@ -28,6 +29,7 @@ void i18n.use(initReactI18next).init({
       unknownTrunk: 'Troncal', oneIntermediate: '{{count}} estación intermedia',
       manyIntermediates: '{{count}} estaciones intermedias', expandStops: 'Mostrar estaciones intermedias',
       collapseStops: 'Ocultar estaciones intermedias', sameStation: 'Ya estás aquí.',
+      noStop: 'el bus no se detiene',
       clearStation: 'Quitar estación', searchingStations: 'Buscando estaciones…', noStationMatches: 'No hay coincidencias.',
       stationSearchError: 'No se pudieron buscar estaciones.', mapChooseHint: 'Haz clic en el mapa para elegir una estación como {{field}}.',
       mapClosureHint: 'Abre un marcador para cerrar o reabrir una estación. Para cambiar origen o destino, quita ese campo y selecciónalo en el mapa.',
@@ -50,7 +52,7 @@ void i18n.use(initReactI18next).init({
       favoritesLoadError: 'No pudimos cargar tus favoritos.', favoriteSaveError: 'No pudimos guardar esta ruta.', favoriteDeleteError: 'No pudimos borrar este favorito.',
       favoritesEmpty: 'Todavía no has guardado rutas.', useFavorite: 'Usar ruta', delete: 'Borrar', deleteFavorite: 'Borrar ruta {{route}} de favoritos',
       favoritesLoading: 'Cargando favoritos…',
-      serverSleeping: 'El servidor no responde todavía. Puede estar despertando; vuelve a probar en unos segundos.',
+      serverSleeping: 'El servidor puede estar despertando; la carga puede tardar hasta 1 minuto.',
       retryServer: 'Comprobar de nuevo', checkingServer: 'Comprobando…',
       mapLoading: 'Cargando estaciones…', mapError: 'No se pudo cargar la red. Comprueba la conexión con el servidor e inténtalo de nuevo.',
       mapEmpty: 'La red no tiene estaciones disponibles.', trunkLegend: 'Colores y letras de las troncales', transfers: 'Transbordo',
@@ -61,7 +63,8 @@ void i18n.use(initReactI18next).init({
       closeStation: 'Cerrar estación', reopenStation: 'Reabrir estación',
       restoreDatasetState: 'Restaurar estado del dataset', manualClosure: 'Cierre manual',
       datasetClosureIgnored: 'El dataset la marca cerrada; ahora se puede usar.',
-      attribution: 'Datos: TRANSMILENIO S.A., Portal de Datos Abiertos · CC BY-SA 4.0. Red derivada y tiempos estimados.',
+      attribution: 'Datos: TRANSMILENIO S.A., Portal de Datos Abiertos. Red derivada y tiempos estimados.',
+      datasetDate: 'Dataset: {{date}}',
       openData: 'Ver fuente de datos', language: 'Idioma',
     } },
     en: { translation: {
@@ -72,7 +75,7 @@ void i18n.use(initReactI18next).init({
       algorithm: 'Algorithm',
       algorithmBfs: 'Fewest stops (BFS)', algorithmDijkstra: 'Shortest time (Dijkstra)',
       algorithmAstar: 'Shortest time, fewer stations explored (A*)',
-      calculateRoute: 'Calculate route', calculatingRoute: 'Calculating…',
+      calculatingRoute: 'Calculating…',
       resultHeading: 'Route calculated', estimatedTime: 'Estimated time', stops: 'Stops',
       resultTransfers: 'Transfers', explored: 'Stations explored', computeTime: 'Compute',
       estimateNote: 'Travel time is an estimate, not a timetable.', alreadyThere: 'You are already at this station.',
@@ -87,6 +90,7 @@ void i18n.use(initReactI18next).init({
       unknownTrunk: 'Trunk', oneIntermediate: '{{count}} intermediate station',
       manyIntermediates: '{{count}} intermediate stations', expandStops: 'Show intermediate stations',
       collapseStops: 'Hide intermediate stations', sameStation: 'You are already here.',
+      noStop: 'the bus does not stop',
       clearStation: 'Clear station', searchingStations: 'Searching stations…', noStationMatches: 'No matches found.',
       stationSearchError: 'Stations could not be searched.', mapChooseHint: 'Click a station on the map to set it as {{field}}.',
       mapClosureHint: 'Open a marker to close or reopen a station. To change an endpoint, clear its field and select a station on the map.',
@@ -109,7 +113,7 @@ void i18n.use(initReactI18next).init({
       favoritesLoadError: 'We could not load your favorites.', favoriteSaveError: 'We could not save this route.', favoriteDeleteError: 'We could not delete this favorite.',
       favoritesEmpty: 'You have not saved any routes yet.', useFavorite: 'Use route', delete: 'Delete', deleteFavorite: 'Delete route {{route}} from favorites',
       favoritesLoading: 'Loading favorites…',
-      serverSleeping: 'The server is not responding yet. It may be waking up; try again in a few seconds.',
+      serverSleeping: 'The server may be waking up; loading can take up to 1 minute.',
       retryServer: 'Check again', checkingServer: 'Checking…',
       mapLoading: 'Loading stations…', mapError: 'The network could not be loaded. Check the server connection and try again.',
       mapEmpty: 'No stations are available in this network.', trunkLegend: 'Trunk letters and colors', transfers: 'Transfer',
@@ -120,12 +124,17 @@ void i18n.use(initReactI18next).init({
       closeStation: 'Close station', reopenStation: 'Reopen station',
       restoreDatasetState: 'Restore dataset status', manualClosure: 'Manual closure',
       datasetClosureIgnored: 'Marked closed in the dataset; currently available.',
-      attribution: 'Data: TRANSMILENIO S.A., Open Data Portal · CC BY-SA 4.0. Derived network and estimated times.',
+      attribution: 'Data: TRANSMILENIO S.A., Open Data Portal. Derived network and estimated times.',
+      datasetDate: 'Dataset: {{date}}',
       openData: 'View data source', language: 'Language',
     } },
   },
-  lng: savedLanguage === 'en' ? 'en' : 'es', fallbackLng: 'es', interpolation: { escapeValue: false },
+  lng: initialLanguage, fallbackLng: 'es', interpolation: { escapeValue: false },
 });
+
+if (typeof document !== 'undefined') {
+  document.documentElement.lang = initialLanguage;
+}
 
 i18n.on('languageChanged', (language) => {
   localStorage.setItem('pathfinder-language', language);

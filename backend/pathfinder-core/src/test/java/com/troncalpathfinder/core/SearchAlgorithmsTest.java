@@ -81,6 +81,47 @@ class SearchAlgorithmsTest {
     }
 
     @Test
+    void closedStationsAllowRidePassThroughButNotTransfers() {
+        GraphBuilder builder = new GraphBuilder();
+        for (int id : new int[]{1, 2, 3, 4, 5, 9}) builder.addNode(id, 4.6, -74.1);
+        Graph graph = builder.addEdge(1, 2, EdgeKind.RIDE, 100)
+                .addEdge(2, 3, EdgeKind.RIDE, 100)
+                .addEdge(3, 9, EdgeKind.RIDE, 100)
+                .addEdge(9, 5, EdgeKind.RIDE, 400)
+                .addEdge(3, 4, EdgeKind.TRANSFER, 60)
+                .addEdge(4, 5, EdgeKind.RIDE, 50)
+                .build();
+        // Node indices follow ascending station ids: 1->0, 2->1, 3->2, 4->3, 5->4, 9->5.
+        int[] openPathViaTransfer = {0, 1, 2, 3, 4};
+        int[] closedPathViaRide = {0, 1, 2, 5, 4};
+
+        SearchOptions open = new SearchOptions(new BitSet(), 300);
+        assertEquals(610, dijkstra.search(graph, 0, 4, open).totalSeconds());
+        assertArrayEquals(openPathViaTransfer, dijkstra.search(graph, 0, 4, open).path());
+
+        BitSet blockedStation3 = new BitSet();
+        blockedStation3.set(2);
+        SearchOptions closed = new SearchOptions(blockedStation3, 300);
+        int[] expectedSeconds = {700};
+
+        SearchResult breadthFirst = bfs.search(graph, 0, 4, closed);
+        assertEquals(SearchStatus.FOUND, breadthFirst.status());
+        assertArrayEquals(closedPathViaRide, breadthFirst.path());
+        assertEquals(expectedSeconds[0], breadthFirst.totalSeconds());
+
+        SearchResult shortest = dijkstra.search(graph, 0, 4, closed);
+        assertEquals(SearchStatus.FOUND, shortest.status());
+        assertArrayEquals(closedPathViaRide, shortest.path());
+        assertEquals(expectedSeconds[0], shortest.totalSeconds());
+
+        SearchResult guided = aStar.search(graph, 0, 4, closed, (node, goal) -> 0);
+        assertEquals(SearchStatus.FOUND, guided.status());
+        assertArrayEquals(closedPathViaRide, guided.path());
+        assertEquals(expectedSeconds[0], guided.totalSeconds());
+        assertEquals(shortest.totalSeconds(), guided.totalSeconds());
+    }
+
+    @Test
     void aStarReopensAnExpandedNodeWhenItsCostImproves() {
         GraphBuilder builder = nodes(4);
         Graph graph = builder.addEdge(1, 2, EdgeKind.RIDE, 5)

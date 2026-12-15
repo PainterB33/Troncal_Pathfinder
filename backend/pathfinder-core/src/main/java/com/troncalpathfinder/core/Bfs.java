@@ -41,7 +41,7 @@ public final class Bfs {
             }
             for (int edge = graph.firstEdge(node); edge < graph.edgeLimit(node); edge++) {
                 int neighbor = graph.targetAt(edge);
-                if (!visited[neighbor] && !blocked.get(neighbor)) {
+                if (!visited[neighbor] && SearchSupport.edgeAllowed(graph, edge, node, neighbor, blocked)) {
                     visited[neighbor] = true;
                     parent[neighbor] = node;
                     queue[tail++] = neighbor;

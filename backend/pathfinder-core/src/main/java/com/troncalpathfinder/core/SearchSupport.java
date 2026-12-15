@@ -1,10 +1,16 @@
 package com.troncalpathfinder.core;
 
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.Collections;
 
 final class SearchSupport {
     private SearchSupport() { }
+
+    /** Closed stations may be crossed on RIDE edges but never on TRANSFER edges. */
+    static boolean edgeAllowed(Graph graph, int edge, int from, int to, BitSet blocked) {
+        return graph.kindAt(edge) != EdgeKind.TRANSFER || (!blocked.get(from) && !blocked.get(to));
+    }
 
     static void validateQuery(Graph graph, int start, int goal, SearchOptions options) {
         if (graph == null) throw new NullPointerException("graph");

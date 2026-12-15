@@ -20,6 +20,7 @@ interface ResultPanelProps {
     expand: string;
     collapse: string;
     sameStation: string;
+    noStop: string;
   };
 }
 

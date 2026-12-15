@@ -11,7 +11,7 @@ from_station,to_station,kind,note
 6108,7109,transfer,Concejo de Bogotá (K) - CAD (E) - transbordo real
 7110,12003,transfer,Paloquemao (E) - Ricaurte CL 13 (F) - transbordo real
 7200,9108,transfer,Tygua San José (E) - Hospital (H) - transbordo real
-9108,9109,transfer,Hospital (H) - Tercer Milenio (A) - transbordo real
+9108,9109,continuation,Hospital (H) - Tercer Milenio (A) - Caracas sigue derecho
 9108,10005,transfer,Hospital (H) - Bicentenario (L) - transbordo real
 9109,10005,transfer,Tercer Milenio (A) - Bicentenario (L) - transbordo real
 9110,10006,transfer,Temporal AV. Jiménez (A) - San Victorino (L) - transbordo real

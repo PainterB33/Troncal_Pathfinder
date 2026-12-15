@@ -47,7 +47,7 @@ public final class Dijkstra {
 
             for (int edge = graph.firstEdge(node); edge < graph.edgeLimit(node); edge++) {
                 int neighbor = graph.targetAt(edge);
-                if (blocked.get(neighbor)) continue;
+                if (!SearchSupport.edgeAllowed(graph, edge, node, neighbor, blocked)) continue;
                 long weight = graph.baseSecondsAt(edge);
                 if (graph.kindAt(edge) == EdgeKind.TRANSFER) {
                     weight += options.transferPenaltySeconds();

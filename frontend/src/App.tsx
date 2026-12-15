@@ -1,16 +1,18 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, ApiError, type CompareResponse, type NetworkResponse, type RouteRequest, type RouteResponse, type StationSuggestion } from './api/client';
+import { api, ApiError, type CompareResponse, type MetaResponse, type NetworkResponse, type RouteRequest, type RouteResponse, type StationSuggestion } from './api/client';
 import AccountPanel from './components/AccountPanel';
 import CompareTable from './components/CompareTable';
 import MapView from './components/MapView';
 import ResultPanel from './components/ResultPanel';
 import StationSearch from './components/StationSearch';
+import { planMapPick } from './mapSelection';
 
 export default function App() {
   const { t, i18n } = useTranslation();
   const [language, setLanguage] = useState<'es' | 'en'>(i18n.language.startsWith('en') ? 'en' : 'es');
   const [network, setNetwork] = useState<NetworkResponse | null>(null);
+  const [meta, setMeta] = useState<MetaResponse | null>(null);
   const [networkLoading, setNetworkLoading] = useState(true);
   const [networkError, setNetworkError] = useState(false);
   const [serverSleeping, setServerSleeping] = useState(false);
@@ -40,15 +42,20 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
+    const slowNotice = window.setTimeout(() => { if (active) setServerSleeping(true); }, 4000);
     api.network()
       .then((response) => { if (active) { setNetwork(response); setServerSleeping(false); } })
       .catch(() => { if (active) { setNetworkError(true); setServerSleeping(true); } })
-      .finally(() => { if (active) setNetworkLoading(false); });
-    return () => { active = false; };
+      .finally(() => { if (active) { window.clearTimeout(slowNotice); setNetworkLoading(false); } });
+    api.meta()
+      .then((response) => { if (active) setMeta(response); })
+      .catch(() => { /* the footer simply omits the dataset date */ });
+    return () => { active = false; window.clearTimeout(slowNotice); };
   }, []);
 
   function retryNetwork() {
     setNetworkLoading(true);
+    const slowNotice = window.setTimeout(() => setServerSleeping(true), 4000);
     api.network()
       .then((response) => {
         setNetwork(response);
@@ -59,7 +66,10 @@ export default function App() {
         setNetworkError(true);
         setServerSleeping(true);
       })
-      .finally(() => setNetworkLoading(false));
+      .finally(() => {
+        window.clearTimeout(slowNotice);
+        setNetworkLoading(false);
+      });
   }
 
   useEffect(() => () => routeController.current?.abort(), []);
@@ -102,6 +112,14 @@ export default function App() {
   function selectDestination(station: StationSuggestion | null) {
     setDestination(station);
     clearRoute();
+  }
+
+  function handleMapStationSelect(station: { id: number; name: string }) {
+    const pick = planMapPick({ activeField, origin, destination }, station);
+    if (!pick) return;
+    if (pick.field === 'origin') selectOrigin(pick.station);
+    else selectDestination(pick.station);
+    setActiveField(pick.nextActiveField);
   }
 
   async function runRouteCalculation(blockedStationIds: number[]) {
@@ -195,6 +213,12 @@ export default function App() {
   function changeLanguage(next: 'es' | 'en') {
     setLanguage(next);
     void i18n.changeLanguage(next);
+  }
+
+  function formatDatasetDate(value: string) {
+    const [year, month, day] = value.split('-').map(Number);
+    if (!year || !month || !day) return value;
+    return new Date(year, month - 1, day).toLocaleDateString(language, { year: 'numeric', month: 'long', day: 'numeric' });
   }
 
   function algorithmName(value: string) {
@@ -317,6 +341,7 @@ export default function App() {
               expand: t('expandStops'),
               collapse: t('collapseStops'),
               sameStation: t('sameStation'),
+              noStop: t('noStop'),
             }}
           />
           )}
@@ -369,12 +394,7 @@ export default function App() {
               respectDatasetClosures={respectDatasetClosures}
               loading={networkLoading}
               error={networkError}
-              onStationSelect={(station) => {
-                if (origin && destination) return;
-                const choice = { id: station.id, name: station.name };
-                if (activeField === 'origin') selectOrigin(choice);
-                else selectDestination(choice);
-              }}
+              onStationSelect={handleMapStationSelect}
               labels={{
                 mapLabel: t('mapLabel'),
                 loading: t('mapLoading'),
@@ -403,7 +423,8 @@ export default function App() {
       </main>
 
       <footer className="site-footer">
-        <p>{t('attribution')}</p>
+        {meta?.fetchedOn && <p>{t('datasetDate', { date: formatDatasetDate(meta.fetchedOn) })}</p>}
+        <p>{t('attribution')} <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noreferrer">CC BY-SA 4.0</a></p>
         <a href="https://datosabiertos-transmilenio.hub.arcgis.com/datasets/5365d814bbdd4062a59234eea7d70db7/about" target="_blank" rel="noreferrer">{t('openData')}</a>
       </footer>
     </div>

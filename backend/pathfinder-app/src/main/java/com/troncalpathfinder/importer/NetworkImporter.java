@@ -4,8 +4,12 @@ import static com.troncalpathfinder.importer.NetworkDefinition.RideConnection;
 import static com.troncalpathfinder.importer.NetworkDefinition.Station;
 import static com.troncalpathfinder.importer.NetworkDefinition.Trunk;
 
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,6 +25,9 @@ import java.util.Map;
 import java.util.Set;
 
 public final class NetworkImporter {
+    private static final ObjectMapper JSON = JsonMapper.builder()
+            .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
+            .build();
     private static final System.Logger LOGGER = System.getLogger(NetworkImporter.class.getName());
     private static final double PROJECTION_COS_LATITUDE = Math.cos(Math.toRadians(4.65));
     private static final double MAX_STATION_OFFSET_METERS = 400;
@@ -227,7 +234,7 @@ public final class NetworkImporter {
     }
 
     private static Map<String, Trace> readTraces(Path path, Set<String> excluded) throws IOException {
-        Object parsed = JsonParser.parse(Files.readString(path, StandardCharsets.UTF_8));
+        Object parsed = JSON.readValue(Files.readString(path, StandardCharsets.UTF_8), Object.class);
         Map<?, ?> collection = object(parsed, "GeoJSON root");
         if (!"FeatureCollection".equals(string(collection.get("type"), "GeoJSON type"))) {
             throw invalid("GeoJSON root must be a FeatureCollection");
@@ -789,7 +796,8 @@ public final class NetworkImporter {
     }
 
     private static int integer(Object value, String context) throws IOException {
-        if (value instanceof BigDecimal decimal) {
+        BigDecimal decimal = decimal(value);
+        if (decimal != null) {
             try {
                 return decimal.intValueExact();
             } catch (ArithmeticException exception) {
@@ -800,13 +808,31 @@ public final class NetworkImporter {
     }
 
     private static double number(Object value, String context) throws IOException {
-        if (value instanceof BigDecimal decimal) {
+        BigDecimal decimal = decimal(value);
+        if (decimal != null) {
             double result = decimal.doubleValue();
             if (Double.isFinite(result)) {
                 return result;
             }
         }
         throw invalid("Expected finite number for " + context);
+    }
+
+    private static BigDecimal decimal(Object value) {
+        if (value instanceof BigDecimal decimal) {
+            return decimal;
+        }
+        if (value instanceof BigInteger integer) {
+            return new BigDecimal(integer);
+        }
+        if (value instanceof Byte || value instanceof Short
+                || value instanceof Integer || value instanceof Long) {
+            return BigDecimal.valueOf(((Number) value).longValue());
+        }
+        if (value instanceof Float || value instanceof Double) {
+            return BigDecimal.valueOf(((Number) value).doubleValue());
+        }
+        return null;
     }
 
     private static IOException invalid(String message) {

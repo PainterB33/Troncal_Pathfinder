@@ -1,6 +1,6 @@
 # ADR-0005: Cookie authentication and deployment packaging
 
-**Status:** Accepted for authentication and local packaging; public hosting deferred
+**Status:** Accepted
 
 ## Context
 
@@ -17,8 +17,8 @@ Require authentication for favorites and verify ownership on mutations. Supply
 `JWT_SECRET` through the environment; production startup fails if it is absent
 or shorter than 32 bytes. For local use without the production profile, a
 temporary random secret may be generated. Package the local database and API
-with Docker Compose. The public hosting provider is not selected here; the
-deployment attempt belongs to T5.4.
+with Docker Compose. Public hosting runs on Render: the API as a web service
+and the frontend as a static site, with PostgreSQL on Neon.
 
 ## Alternatives discarded
 
@@ -34,7 +34,7 @@ deployment attempt belongs to T5.4.
 Favorite endpoints are protected while route searches remain available to
 visitors. Local sessions end when the process restarts if no local secret is
 configured. There is no login-attempt limit, email verification, or password
-recovery. The current Compose file starts `db` and `api`; frontend serving and
-public deployment remain pending. CSRF is disabled in the API security
+recovery. The current Compose file starts `db` and `api`; the frontend is
+served separately as a static site. CSRF is disabled in the API security
 configuration; this choice and its same-origin assumptions should be reviewed
 if the deployment model changes.

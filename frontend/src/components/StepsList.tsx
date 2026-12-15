@@ -13,6 +13,7 @@ interface StepsListProps {
     expand: string;
     collapse: string;
     sameStation: string;
+    noStop: string;
   };
 }
 
@@ -72,6 +73,7 @@ export default function StepsList({ path, trunks, labels }: StepsListProps) {
               <div className="ride-stop">
                 <span className="route-point" aria-hidden="true" />
                 <strong>{first.name}</strong>
+                {first.noStop && <span className="ride-stop__no-stop">{labels.noStop}</span>}
               </div>
               {intermediate.length > 0 && (
                 <>
@@ -88,6 +90,7 @@ export default function StepsList({ path, trunks, labels }: StepsListProps) {
                     <div className="ride-stop ride-stop--intermediate" key={station.stationId}>
                       <span className="route-point route-point--small" aria-hidden="true" />
                       <span>{station.name}</span>
+                      {station.noStop && <span className="ride-stop__no-stop">{labels.noStop}</span>}
                     </div>
                   ))}
                 </>
@@ -95,6 +98,7 @@ export default function StepsList({ path, trunks, labels }: StepsListProps) {
               <div className="ride-stop">
                 <span className={`route-point ${last.legToNext === 'TRANSFER' ? 'route-point--transfer' : ''}`} aria-hidden="true" />
                 <strong>{last.name}</strong>
+                {last.noStop && <span className="ride-stop__no-stop">{labels.noStop}</span>}
               </div>
             </div>
           </section>
