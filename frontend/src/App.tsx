@@ -6,6 +6,7 @@ import CompareTable from './components/CompareTable';
 import MapView from './components/MapView';
 import ResultPanel from './components/ResultPanel';
 import StationSearch from './components/StationSearch';
+import { planMapPick } from './mapSelection';
 
 export default function App() {
   const { t, i18n } = useTranslation();
@@ -102,6 +103,14 @@ export default function App() {
   function selectDestination(station: StationSuggestion | null) {
     setDestination(station);
     clearRoute();
+  }
+
+  function handleMapStationSelect(station: { id: number; name: string }) {
+    const pick = planMapPick({ activeField, origin, destination }, station);
+    if (!pick) return;
+    if (pick.field === 'origin') selectOrigin(pick.station);
+    else selectDestination(pick.station);
+    setActiveField(pick.nextActiveField);
   }
 
   async function runRouteCalculation(blockedStationIds: number[]) {
@@ -369,12 +378,7 @@ export default function App() {
               respectDatasetClosures={respectDatasetClosures}
               loading={networkLoading}
               error={networkError}
-              onStationSelect={(station) => {
-                if (origin && destination) return;
-                const choice = { id: station.id, name: station.name };
-                if (activeField === 'origin') selectOrigin(choice);
-                else selectDestination(choice);
-              }}
+              onStationSelect={handleMapStationSelect}
               labels={{
                 mapLabel: t('mapLabel'),
                 loading: t('mapLoading'),
