@@ -1,3 +1,4 @@
+[![CI](https://github.com/PainterB33/Troncal_Pathfinder/actions/workflows/ci.yml/badge.svg)](https://github.com/PainterB33/Troncal_Pathfinder/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 # Español
