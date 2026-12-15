@@ -23,15 +23,7 @@ public final class AStar {
 
         int n = graph.nodeCount();
         int[] estimates = new int[n];
-        for (int node = 0; node < n; node++) {
-            estimates[node] = heuristic.estimateSeconds(node, goal);
-            if (estimates[node] < 0) {
-                throw new IllegalArgumentException("Heuristic estimates cannot be negative");
-            }
-        }
-        if (estimates[goal] != 0) {
-            throw new IllegalArgumentException("Heuristic estimate at the goal must be zero");
-        }
+        Arrays.fill(estimates, -1);
 
         long[] distance = new long[n];
         Arrays.fill(distance, Long.MAX_VALUE);
@@ -42,7 +34,7 @@ public final class AStar {
         BitSet blocked = options.blocked();
         PriorityQueue<Long> frontier = new PriorityQueue<>();
         distance[start] = 0;
-        frontier.add(pack(estimates[start], start));
+        frontier.add(pack(estimate(estimates, heuristic, start, goal), start));
 
         while (!frontier.isEmpty()) {
             long entry = frontier.remove();
@@ -73,12 +65,27 @@ public final class AStar {
                 if (candidate < distance[neighbor]) {
                     distance[neighbor] = candidate;
                     parent[neighbor] = node;
-                    frontier.add(pack(candidate + estimates[neighbor], neighbor));
+                    frontier.add(pack(candidate + estimate(estimates, heuristic, neighbor, goal), neighbor));
                 }
             }
         }
         return SearchSupport.result(SearchStatus.NO_ROUTE, new int[0], 0,
                 SearchSupport.toArray(expanded), started);
+    }
+
+    private static int estimate(int[] estimates, Heuristic heuristic, int node, int goal) {
+        int value = estimates[node];
+        if (value < 0) {
+            value = heuristic.estimateSeconds(node, goal);
+            if (value < 0) {
+                throw new IllegalArgumentException("Heuristic estimates cannot be negative");
+            }
+            if (node == goal && value != 0) {
+                throw new IllegalArgumentException("Heuristic estimate at the goal must be zero");
+            }
+            estimates[node] = value;
+        }
+        return value;
     }
 
     private static long pack(long priority, int node) {
