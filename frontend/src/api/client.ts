@@ -59,11 +59,9 @@ export interface Favorite {
 }
 
 export const api = {
-  health: () => request<{ status: string }>('/api/health'),
   meta: () => request<MetaResponse>('/api/meta'),
   network: () => request<NetworkResponse>('/api/network'),
   stations: (query: string, signal?: AbortSignal) => request<StationSuggestion[]>(`/api/stations?q=${encodeURIComponent(query)}`, { signal }),
-  route: (body: RouteRequest, signal?: AbortSignal) => request<RouteResponse>('/api/routes', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal }),
   compare: (body: Omit<RouteRequest, 'algorithm'>, signal?: AbortSignal) => request<CompareResponse>('/api/routes/compare', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal }),
   me: () => request<Account>('/api/auth/me'),
   register: (email: string, password: string, lang: string) => request<Account>('/api/auth/register', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, lang }) }),
