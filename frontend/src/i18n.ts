@@ -2,6 +2,7 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 
 const savedLanguage = localStorage.getItem('pathfinder-language');
+const initialLanguage = savedLanguage === 'en' ? 'en' : 'es';
 
 void i18n.use(initReactI18next).init({
   resources: {
@@ -128,8 +129,12 @@ void i18n.use(initReactI18next).init({
       openData: 'View data source', language: 'Language',
     } },
   },
-  lng: savedLanguage === 'en' ? 'en' : 'es', fallbackLng: 'es', interpolation: { escapeValue: false },
+  lng: initialLanguage, fallbackLng: 'es', interpolation: { escapeValue: false },
 });
+
+if (typeof document !== 'undefined') {
+  document.documentElement.lang = initialLanguage;
+}
 
 i18n.on('languageChanged', (language) => {
   localStorage.setItem('pathfinder-language', language);
